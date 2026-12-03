@@ -233,7 +233,8 @@ struct TestClient {
     transport: ScriptedTransport = ScriptedTransport(),
     sheet: ScriptedSheet = ScriptedSheet(),
     store: SharedTokenStore = SharedTokenStore(),
-    postLogout: String? = Fixture.postLogout
+    postLogout: String? = Fixture.postLogout,
+    batchWindow: @escaping @Sendable () async -> Void = { await Task.yield() }
   ) {
     let clock = Locked(Fixture.start)
     let ended = Locked<[CanopyError]>([])
@@ -254,7 +255,7 @@ struct TestClient {
       store: store,
       transport: transport,
       authenticator: sheet,
-      clock: SessionClock(now: { clock.current }, batchWindow: { await Task.yield() }),
+      clock: SessionClock(now: { clock.current }, batchWindow: batchWindow),
       random: .system,
       onSessionEnd: { error in ended.withLock { $0.append(error) } }
     )
