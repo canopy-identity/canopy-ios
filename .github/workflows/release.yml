@@ -11,8 +11,10 @@ name: Release
 # is merged into main (CONTRIBUTING.md, "Releasing"). This workflow refuses a
 # tag that is not on main, that differs from `CanopySDK.version`, or whose
 # version has no section in CHANGELOG.md, and runs every CI check on the
-# tagged commit before it creates the release. A refused tag is deleted by
-# hand and pushed again once fixed: nothing is released until this passes.
+# tagged commit before it creates the release. A refused tag creates no
+# release, but an app can still resolve it, so it is removed at once and
+# pushed again once fixed (CONTRIBUTING.md, "Releasing", says how: a ruleset
+# refuses to delete a version tag).
 on:
   push:
     tags:
