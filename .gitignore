@@ -1,0 +1,14 @@
+.DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+/Packages/
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# Local planning notes: the canopy repository ignores these by the same convention.
+PLAN.md

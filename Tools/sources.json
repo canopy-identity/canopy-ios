@@ -1,0 +1,36 @@
+{
+  "openapi": [
+    {
+      "url": "https://canopy-io.com/openapi/oauth.json",
+      "override": "CANOPY_OAUTH_SPEC_URL",
+      "output": "Sources/Canopy/Generated/OAuthSchemas.swift",
+      "schemas": [
+        "OpenIdConfigurationResponseDto",
+        "OAuthTokenResponseDto",
+        "OAuthErrorResponseDto"
+      ]
+    },
+    {
+      "url": "https://canopy-io.com/openapi/portal.json",
+      "override": "CANOPY_PORTAL_SPEC_URL",
+      "output": "Sources/Canopy/Generated/PortalSchemas.swift",
+      "schemas": [
+        "IdentityPermissionEvaluateDto",
+        "IdentityPermissionCheckDto",
+        "IdentityPermissionDecisionDto",
+        "IdentityOrganizationResponseDto",
+        "IdentityOrganizationRoleDto",
+        "PageMetaDto",
+        "ErrorResponseDto",
+        "ApiErrorBodyDto"
+      ]
+    }
+  ],
+  "conformance": [
+    {
+      "url": "https://canopy-io.com/conformance/session.json",
+      "override": "CANOPY_SESSION_CONFORMANCE_URL",
+      "output": "Tests/CanopyTests/Resources/session-conformance.json"
+    }
+  ]
+}

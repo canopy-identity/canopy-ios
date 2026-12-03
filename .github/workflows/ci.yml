@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+  # The release workflow runs these same checks on the tagged commit before it
+  # creates a release, so the two cannot drift apart.
+  workflow_call:
+
+# Read-only: the job checks out, builds and tests; it writes nothing back.
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run already going for it. Runs on
+# main and development, and a release's run, always finish.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Format, build, test, generated files, iOS build
+    # Pinned rather than macos-latest, so a new image never changes the
+    # toolchain under a pull request. macOS 26 on Apple silicon is the image
+    # that carries Xcode 26.6.
+    runs-on: macos-26
+    # A clean run takes a few minutes. A hung runner otherwise holds the job
+    # for GitHub's default of six hours.
+    timeout-minutes: 30
+    env:
+      # The Xcode this repository is developed and verified with. The image
+      # carries several; its default can change between image updates.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          swift format --version
+
+      # Checked first because it is the cheap failure.
+      - name: Formatting
+        run: swift format lint --strict --recursive Sources Tests Tools Package.swift
+
+      - run: swift build
+      - run: swift test
+
+      # The code generator is its own package, so that an app installing the
+      # SDK never resolves it. Built here so a change that breaks it is caught
+      # on the pull request that made it.
+      - name: Build the tools
+        run: swift build --package-path Tools
+
+      # Fails when a committed generated file no longer matches what Canopy
+      # publishes. Skips (exit 0, loudly) when a source cannot be reached, so
+      # a network blip does not read as "the API changed".
+      - name: Generated files match what Canopy publishes
+        run: swift run --package-path Tools generate --check
+
+      # The SDK must stay dependency-free: anything that appears here is a
+      # supply-chain surface every app that installs it inherits.
+      - name: No package dependencies
+        run: |
+          count="$(swift package dump-package | jq '.dependencies | length')"
+
+          if [ "$count" != "0" ]; then
+            echo "Package.swift declares $count dependencies; the SDK must have none."
+            exit 1
+          fi
+
+          echo "confirmed: Package.swift declares no dependencies"
+
+      # `swift build` above builds for macOS. This proves the package also
+      # compiles for iOS, against the iOS Simulator SDK, with no simulator
+      # needed to run anything.
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild build \
+            -scheme Canopy \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO

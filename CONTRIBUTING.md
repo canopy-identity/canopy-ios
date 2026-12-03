@@ -1,0 +1,144 @@
+# Contributing
+
+Run every check before every push, not the pieces: CI runs the same steps in
+the same order (`.github/workflows/ci.yml`), and skipping one locally is how a
+pull request goes red on the first run.
+
+```bash
+swift format lint --strict --recursive Sources Tests Tools Package.swift
+swift build
+swift test
+swift build --package-path Tools
+swift run --package-path Tools generate --check
+xcodebuild build -scheme Canopy -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+```
+
+`swift format` ships with the toolchain; `swift format format --in-place --recursive Sources Tests Tools Package.swift`
+fixes what the lint reports. The configuration is `.swift-format`.
+
+The last command builds for iOS and needs the iOS Simulator platform installed
+in Xcode (Settings > Components). Without it, the same compile can be done with:
+
+```bash
+swift build --triple arm64-apple-ios15.0-simulator --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
+```
+
+CI adds one guard the commands above do not: it fails if `Package.swift` ever
+declares a dependency. The SDK must have none; anything it depends on is
+resolved into every app that installs it.
+
+## Branches
+
+Feature pull requests go into `development`. A release is a pull request from
+`development` into `main`, merged with a merge commit, never a squash.
+
+## Generated files
+
+Two kinds of file are generated from what Canopy publishes, and never edited by
+hand:
+
+- `Sources/Canopy/Generated/*.swift`: plain `Codable` Swift types for the
+  OpenAPI schemas listed in `Tools/sources.json`, one file per OpenAPI document.
+  A string `enum` in a schema becomes a `RawRepresentable` struct over
+  `String` with one static constant per value the document names, never a
+  Swift `enum`: a Swift enum fails to decode a value it does not list, so a
+  value the API adds would break decoding in apps already shipped. The struct
+  decodes any value, and encodes it back unchanged.
+- `Tests/CanopyTests/Resources/session-conformance.json`: the session
+  conformance cases, what a client signing a person in through Canopy's hosted
+  login must do.
+
+```bash
+swift run --package-path Tools generate           # write them
+swift run --package-path Tools generate --check   # fail if a committed one is stale
+```
+
+The generator is its own package under `Tools/`, so an app that installs the
+SDK never resolves it. It handles only the schema constructs the listed schemas
+use, and stops with the schema and the keyword it does not handle rather than
+emit a type that decodes something else. To generate another schema, add its
+name to `Tools/sources.json` with every schema it refers to.
+
+`--check` fails when a committed file no longer matches what Canopy publishes.
+When a source cannot be reached (no network, or a 404 because Canopy has not
+published it yet) it prints a `SKIPPED` line and exits 0: unreachable is a
+missing precondition, not a sign that the API changed.
+
+### Generating against an unreleased API
+
+Each source is read from its published URL by default. Point one elsewhere,
+at a URL or a file path, with its override:
+
+| Source                        | Override                         |
+| ----------------------------- | -------------------------------- |
+| The OAuth OpenAPI document    | `CANOPY_OAUTH_SPEC_URL`          |
+| The portal OpenAPI document   | `CANOPY_PORTAL_SPEC_URL`         |
+| The session conformance cases | `CANOPY_SESSION_CONFORMANCE_URL` |
+
+```bash
+CANOPY_PORTAL_SPEC_URL="$HOME/Development/canopy/apps/canopy-api/spec/openapi.portal.json" \
+  swift run --package-path Tools generate
+```
+
+A generated Swift file's header names the published URL whatever it was read
+from, so generating from a local copy and checking against the URL compare the
+content alone.
+
+## After a Canopy deploy
+
+A Canopy deploy that changes what this SDK reads makes the committed files
+stale, and nothing in either repository says so on its own. Two things cover
+that gap.
+
+- The **Spec drift** workflow (`.github/workflows/spec-drift.yml`) runs every
+  Monday against `development` and opens an issue labelled `spec-drift` when a
+  generated file has moved. Run it by hand from the Actions tab right after a
+  deploy rather than waiting for the schedule. A run that could not reach a
+  source shows a warning, not a failure.
+- **Regenerating is a normal pull request.** On a branch off `development`,
+  run the generator and read the diff of the generated files: it is the record
+  of what changed. Add an entry under "Unreleased" in `CHANGELOG.md` when the
+  change reaches callers, run the checks, and open the pull request into
+  `development`.
+
+## Releasing
+
+Swift Package Manager installs a package from its repository at a tag, so the
+tag is the release. A version is a plain `MAJOR.MINOR.PATCH` with no `v`
+prefix (that is the form Swift Package Manager reads), and stays below 1.0
+until the SDK is declared stable.
+
+1. **Every pull request that changes what an app sees adds an entry under
+   "Unreleased" in `CHANGELOG.md`.** Write it for someone deciding whether to
+   take the version: what they gain, and whether anything they write changes.
+2. **Prepare the release on a branch off `development`.** Set
+   `CanopySDK.version` in `Sources/Canopy/CanopySDK.swift` to the new version
+   (a patch when additive, a minor when a caller's code must change), and
+   rename the "Unreleased" heading to `## [X.Y.Z] - YYYY-MM-DD` with a new
+   empty "Unreleased" above it. Merge it into `development`.
+3. **Open a `release:` pull request from `development` into `main` and merge
+   it with a merge commit.**
+4. **Tag the merge commit on `main` and push the tag:**
+
+   ```bash
+   git fetch origin
+   git tag X.Y.Z origin/main
+   git push origin X.Y.Z
+   ```
+
+The **Release** workflow (`.github/workflows/release.yml`) then runs every CI
+check on the tagged commit, refuses the tag unless it is on `main`, equals
+`CanopySDK.version` and has a section in `CHANGELOG.md`, and creates a GitHub
+Release whose notes are that section.
+
+Pushing the tag is the irreversible step: once an app has resolved a version,
+moving its tag breaks that app's build. If the workflow refuses a tag, nothing
+was released: delete the tag (`git push origin :refs/tags/X.Y.Z` and
+`git tag -d X.Y.Z`), fix the cause on `main` by pull request, and tag again.
+If the workflow failed after its checks passed, re-run it from the Actions
+tab: an existing release is left as it is.
+
+### After a release
+
+- The Releases page shows the version, with its changelog section as the body.
+- A new app resolves the package at the new version.
