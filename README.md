@@ -4,7 +4,7 @@ The official Swift client library for [Canopy](https://canopy-io.com), hierarchi
 
 ## Status
 
-In development, and not yet ready for production use. Versions stay below 1.0 while the SDK takes shape, and a minor version may change what callers write. Version 0.1.0 holds the package's setup only: the client described below is not in a tagged version yet.
+In development, and not yet ready for production use. Versions stay below 1.0 while the SDK takes shape, and a minor version may change what callers write.
 
 ## What it does
 
@@ -27,11 +27,11 @@ The package has no dependencies: installing it adds nothing else to your app.
 
 ## Installation
 
-Once a version with the client is tagged, add the package by its repository address. In Xcode, use **File > Add Package Dependencies** with `https://github.com/canopy-identity/canopy-ios`. In a `Package.swift`:
+Add the package by its repository address. In Xcode, use **File > Add Package Dependencies** with `https://github.com/canopy-identity/canopy-ios`. In a `Package.swift`:
 
 ```swift
 dependencies: [
-  .package(url: "https://github.com/canopy-identity/canopy-ios", .upToNextMinor(from: "0.1.0"))
+  .package(url: "https://github.com/canopy-identity/canopy-ios", .upToNextMinor(from: "0.2.0"))
 ],
 targets: [
   .target(name: "YourApp", dependencies: [.product(name: "Canopy", package: "canopy-ios")])
