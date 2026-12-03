@@ -132,11 +132,20 @@ check on the tagged commit, refuses the tag unless it is on `main`, equals
 Release whose notes are that section.
 
 Pushing the tag is the irreversible step: once an app has resolved a version,
-moving its tag breaks that app's build. If the workflow refuses a tag, nothing
-was released: delete the tag (`git push origin :refs/tags/X.Y.Z` and
-`git tag -d X.Y.Z`), fix the cause on `main` by pull request, and tag again.
+moving its tag breaks that app's build. The repository's **Protect version
+tags** ruleset therefore refuses to move or delete a version tag, for everyone.
+
+If the workflow refuses a tag, no GitHub Release was created, but the tag is
+still there, and Swift Package Manager reads tags, not releases: an app can
+resolve it. Remove it straight away. A repository owner turns the **Protect
+version tags** ruleset off (Settings, Rules, Rulesets), deletes the tag
+(`git push origin :refs/tags/X.Y.Z` and `git tag -d X.Y.Z`), and turns the
+ruleset back on. Then fix the cause on `main` by pull request and tag again.
 If the workflow failed after its checks passed, re-run it from the Actions
 tab: an existing release is left as it is.
+
+The **Protect main and development** ruleset refuses to delete or force-push
+either branch.
 
 ### After a release
 
