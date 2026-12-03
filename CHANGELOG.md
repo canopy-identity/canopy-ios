@@ -9,6 +9,30 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+### Added
+
+- `CanopyClient`: signs a person in through Canopy's hosted login in the system
+  browser sheet, as a public OAuth client with PKCE, checking the answer's
+  `state` and the ID token before keeping the session.
+- The session is kept in the Keychain (`KeychainTokenStore`), or in any
+  `TokenStore` you supply, and restored with `restoreSession()`. The access
+  token is refreshed within 60 seconds of expiring, concurrent callers share one
+  refresh, and `onSessionEnd` reports a session Canopy ended.
+- `signOut()` revokes the refresh token and ends the Canopy session through its
+  end-session endpoint. A sign-out made while a sign-in is finishing, or while
+  a refresh is out, is never undone: `signIn()` and `refresh()` then throw
+  `session_changed` and keep nothing (the late sign-in's refresh token is
+  revoked), while `getAccessToken()` answers for whatever session is held by
+  then.
+- `checkPermission`, `checkPermissions`, `listPermissions` and
+  `getPermissionState`, answered from the access token where it can say and
+  otherwise by the API in batches of up to 100 checks.
+- `listOrganizations()` and `getOrganizationsState()`, for an organization
+  switcher; `SignInOptions(organization:)` switches.
+- `getSnapshot()`, `getClaims()`, `getAccessTokenClaims()` and `changes()`, for
+  rendering the session.
+- `CanopyError`, carrying the error codes Canopy's other SDKs use.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
