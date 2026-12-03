@@ -9,6 +9,8 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
 ### Added
 
 - The package skeleton: the `Canopy` library for iOS 15 and macOS 12, with
