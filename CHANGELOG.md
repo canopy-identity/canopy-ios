@@ -9,6 +9,15 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-03
+
+### Changed
+
+- The default Keychain service is `com.canopy-io.session`, named after
+  Canopy's own domain; it was `io.canopy.session`. A session kept by 0.2.0 is
+  not read, so `restoreSession()` finds none once and the person signs in
+  again. Nothing you write changes. A `TokenStore` you supply is not affected.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added
