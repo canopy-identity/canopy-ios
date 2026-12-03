@@ -213,7 +213,7 @@ struct SessionTests {
 @Suite("Keychain store")
 struct KeychainTokenStoreTests {
   static let store = KeychainTokenStore(
-    service: "io.canopy.session.tests",
+    service: "com.canopy-io.session.tests",
     account: UUID().uuidString
   )
 

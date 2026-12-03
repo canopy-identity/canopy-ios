@@ -63,7 +63,7 @@ public final class CanopyClient: Sendable {
   ///   - postLogoutRedirectURI: Registered on the client as a post-logout redirect URL. Where
   ///     `signOut()` returns from; without one the person closes the signed-out page.
   ///   - tokenStore: Where the session is kept between launches. The client takes it over.
-  ///     Defaults to the Keychain, under the service `io.canopy.session` and an account naming
+  ///     Defaults to the Keychain, under the service `com.canopy-io.session` and an account naming
   ///     the issuer and the client.
   ///   - presentationAnchor: The window the browser sheet is presented over. Defaults to the
   ///     app's key window.
@@ -92,7 +92,7 @@ public final class CanopyClient: Sendable {
       configuration: configuration,
       store: tokenStore
         ?? KeychainTokenStore(
-          service: "io.canopy.session",
+          service: "com.canopy-io.session",
           account: "\(configuration.issuer) \(clientID)"
         ),
       transport: URLSessionTransport(),
