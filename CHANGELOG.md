@@ -28,7 +28,9 @@ Each released version's section is the body of its GitHub Release, verbatim.
   then.
 - `checkPermission`, `checkPermissions`, `listPermissions` and
   `getPermissionState`, answered from the access token where it can say and
-  otherwise by the API in batches of up to 100 checks.
+  otherwise by the API in batches of up to 100 checks. Every check asked within
+  8 milliseconds of the first goes in the same request, so the views of one
+  screen, each checking from its own `.task`, share one request.
 - `listOrganizations()` and `getOrganizationsState()`, for an organization
   switcher; `SignInOptions(organization:)` switches.
 - `getSnapshot()`, `getClaims()`, `getAccessTokenClaims()` and `changes()`, for

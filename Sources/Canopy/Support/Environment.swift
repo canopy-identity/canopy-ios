@@ -5,14 +5,26 @@ import Security
 struct SessionClock: Sendable {
   /// The current time.
   var now: @Sendable () -> Date
-  /// How long permission checks asked one after another wait to share a request. The system
-  /// clock yields once, so the checks a caller asks for together, before awaiting any of them,
-  /// go in one request.
+  /// How long the permission checks a screen asks for wait to share one request. It starts when
+  /// the first check is queued and does not grow with the checks that follow, so a steady stream
+  /// of checks is still sent.
+  ///
+  /// The system clock waits 8 milliseconds. A screen's views each start their check from their
+  /// own task, and the main actor runs those tasks one after another: one yield gathered them
+  /// only when no view did any work first, and 20 microseconds of work per view was enough to
+  /// send one request per view. A timed window gathers the whole screen as long as starting its
+  /// views takes less than the window; 5 milliseconds gathered eight views doing 500
+  /// microseconds of work each, and 8 milliseconds leaves margin on a busy main actor while
+  /// staying under one frame at 120 Hz. A cancelled wait ends early rather than stranding the
+  /// queued checks.
   var batchWindow: @Sendable () async -> Void
+
+  /// The batching window the system clock waits, in nanoseconds.
+  static let systemBatchWindow: UInt64 = 8_000_000
 
   static let system = SessionClock(
     now: { Date() },
-    batchWindow: { await Task.yield() }
+    batchWindow: { try? await Task.sleep(nanoseconds: systemBatchWindow) }
   )
 }
 

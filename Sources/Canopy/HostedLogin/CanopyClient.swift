@@ -222,9 +222,10 @@ public final class CanopyClient: Sendable {
   /// anywhere in the Environment without one. For deciding what a screen shows; your API still
   /// authorizes every request.
   ///
-  /// Answered from the access token when it can say, else by the API. Checks asked for at the
-  /// same moment go in one request, and an answer is held until the token is refreshed, the
-  /// organization changes or the person signs out. With nobody signed in the answer is `false`.
+  /// Answered from the access token when it can say, at once, else by the API. Every check asked
+  /// within 8 milliseconds of the first, from any task, goes in one request, so the views of a
+  /// screen share it; an answer is held until the token is refreshed, the organization changes
+  /// or the person signs out. With nobody signed in the answer is `false`.
   public func checkPermission(_ permission: String, nodeID: String? = nil) async throws -> Bool {
     try await session.callCheckPermission(PermissionCheck(permission, nodeID: nodeID))
   }
