@@ -1,0 +1,120 @@
+name: Release
+
+# Creates a GitHub Release when a version tag is pushed.
+#
+# Swift Package Manager installs a package straight from its repository, at a
+# tag, so the tag IS the release: there is no registry to publish to. The tag
+# is a plain MAJOR.MINOR.PATCH with no `v` prefix, because that is the form
+# Swift Package Manager reads as a version.
+#
+# The tag is pushed by hand once the `release:` pull request from development
+# is merged into main (CONTRIBUTING.md, "Releasing"). This workflow refuses a
+# tag that is not on main, that differs from `CanopySDK.version`, or whose
+# version has no section in CHANGELOG.md, and runs every CI check on the
+# tagged commit before it creates the release. A refused tag is deleted by
+# hand and pushed again once fixed: nothing is released until this passes.
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+# Never run two releases at once; never cancel one in flight.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: CI checks on the tagged commit
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Create the GitHub Release
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # Full history, so the tag can be proven to be on main.
+          fetch-depth: 0
+
+      - name: The tag is a version on main that matches the source and the changelog
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if ! printf '%s' "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag $TAG is not a plain MAJOR.MINOR.PATCH."
+            exit 1
+          fi
+
+          # Only main is released. A tag on any other commit, even one that
+          # passes every check, is refused.
+          git fetch --no-tags origin main
+
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG points at a commit that is not on main."
+            exit 1
+          fi
+
+          source_version="$(sed -n 's/^  public static let version = "\(.*\)"$/\1/p' Sources/Canopy/CanopySDK.swift)"
+
+          if [ "$source_version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match CanopySDK.version (${source_version:-not found})."
+            exit 1
+          fi
+
+          if ! grep -Eq "^## \[${TAG//./\\.}\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $TAG."
+            exit 1
+          fi
+
+          echo "Releasing $TAG"
+
+      # The notes are the changelog section itself, so the release can never
+      # describe a version differently from what the repository says.
+      - name: Release notes from the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          awk -v heading="## [$TAG]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::The CHANGELOG.md section for $TAG is empty."
+            exit 1
+          fi
+
+          cat "$RUNNER_TEMP/notes.md"
+
+      # A re-run reaches here with the release already made. Creating it twice
+      # would fail the job, so an existing release is left as it is.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it"
+            exit 0
+          fi
+
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "Released $TAG"
