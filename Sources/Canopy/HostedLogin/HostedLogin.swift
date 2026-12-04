@@ -387,15 +387,28 @@ struct HostedLogin: Sendable {
     return components?.url ?? endpoint
   }
 
+  /// The pairs in an answer's query, read as the form encoding the server writes them in: a
+  /// `+` is a space, and a plus sign arrives as `%2B`. `URLComponents.queryItems` alone leaves
+  /// every `+` in place.
   static func queryParameters(of url: URL) -> [String: String] {
+    let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+
     var parameters: [String: String] = [:]
 
-    for item in URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
-      if parameters[item.name] == nil, let value = item.value {
-        parameters[item.name] = value
+    for item in components?.percentEncodedQueryItems ?? [] {
+      let name = formDecoded(item.name)
+
+      if parameters[name] == nil, let value = item.value {
+        parameters[name] = formDecoded(value)
       }
     }
 
     return parameters
+  }
+
+  private static func formDecoded(_ text: String) -> String {
+    let spaced = text.replacingOccurrences(of: "+", with: " ")
+
+    return spaced.removingPercentEncoding ?? spaced
   }
 }
