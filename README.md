@@ -158,8 +158,8 @@ A failure is a `CanopyError`, carrying the same error codes as Canopy's other SD
 
 ## Learn more
 
-- [Native & Mobile Apps](https://canopy-io.com/docs/authentication/native-apps)
-- [iOS SDK](https://canopy-io.com/docs/sdks-and-libraries/ios)
+- [Native & Mobile Apps](https://canopy-io.com/docs/authentication/native-apps#ios)
+- [SDKs and Libraries](https://canopy-io.com/docs/sdks-and-libraries)
 
 ## Contributing
 
