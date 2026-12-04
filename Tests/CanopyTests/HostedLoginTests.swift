@@ -94,6 +94,33 @@ struct HostedLoginTests {
     #expect(await test.transport.requests(to: "/oauth/token").isEmpty)
   }
 
+  @Test("an error's description is read as the form encoding it arrives in")
+  func errorDescriptionFormEncoded() async throws {
+    let test = TestClient()
+
+    await test.sheet.setAnswer { url in
+      let state = queryOf(url)["state"] ?? ""
+
+      return .success(
+        URL(
+          string: "\(Fixture.redirectURI)?error=invalid_scope"
+            + "&error_description=Scope+%22org%22+not+allowed%2C+1%2B1."
+            + "&state=\(state)"
+        ) ?? url
+      )
+    }
+
+    let error = await #expect(throws: CanopyError.self) { try await test.client.signIn() }
+
+    guard case .refused(_, let description, _, _) = error else {
+      Issue.record("expected a refusal")
+
+      return
+    }
+
+    #expect(description == "Scope \"org\" not allowed, 1+1.")
+  }
+
   @Test("an answer to another sign-in is refused before any exchange")
   func stateMismatch() async throws {
     let test = TestClient()

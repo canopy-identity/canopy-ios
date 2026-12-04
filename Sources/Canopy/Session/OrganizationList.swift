@@ -97,7 +97,7 @@ extension Session {
 
       list += answer.items.map(Organization.init)
 
-      if Double(page) >= (answer.pagination?.pageCount ?? 1) {
+      if page >= (answer.pagination?.pageCount ?? 1) {
         return list
       }
 

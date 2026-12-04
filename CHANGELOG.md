@@ -9,6 +9,16 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-04
+
+### Fixed
+
+- A refusal's `error_description` reads as Canopy wrote it. The answer to a
+  sign-in arrives form-encoded, with each space as a `+`, and the text was
+  kept with the `+` signs in it ("Scope+not+allowed"). It is now decoded, and
+  a real plus sign, sent as `%2B`, stays a plus sign. Nothing you write
+  changes.
+
 ## [0.2.1] - 2026-12-03
 
 ### Changed

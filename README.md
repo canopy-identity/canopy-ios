@@ -14,7 +14,7 @@ Sign people in to an iPhone app with [Canopy](https://canopy-io.com), through Ca
 Add the package by its repository address, `https://github.com/canopy-identity/canopy-ios`, at an exact version. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.2.1")
+.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.2.2")
 
 // and in your target's dependencies:
 .product(name: "Canopy", package: "canopy-ios")
