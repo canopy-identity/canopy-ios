@@ -132,7 +132,7 @@ struct HostedRefresher: SessionRefresher {
       accessToken: answer.accessToken,
       refreshToken: answer.refreshToken,
       idToken: answer.idToken,
-      expiresIn: answer.expiresIn
+      expiresIn: Double(answer.expiresIn)
     )
   }
 }
@@ -287,7 +287,7 @@ struct HostedLogin: Sendable {
             accessToken: tokens.accessToken,
             refreshToken: tokens.refreshToken,
             idToken: idToken,
-            expiresIn: tokens.expiresIn
+            expiresIn: Double(tokens.expiresIn)
           ),
           ifSignOuts: signOuts
         )

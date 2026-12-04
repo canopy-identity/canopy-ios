@@ -104,13 +104,13 @@ struct IdentityOrganizationRole: Codable, Equatable, Sendable {
 /// The OpenAPI schema `PageMetaDto`.
 struct PageMeta: Codable, Equatable, Sendable {
   /// Current page number (1-based)
-  let page: Double
+  let page: Int
   /// Items per page
-  let take: Double
+  let take: Int
   /// Total number of items matching the query
-  let itemCount: Double
+  let itemCount: Int
   /// Total number of pages
-  let pageCount: Double
+  let pageCount: Int
   /// Whether a previous page exists
   let hasPreviousPage: Bool
   /// Whether a next page exists
@@ -138,7 +138,7 @@ struct ErrorResponse: Codable, Equatable, Sendable {
 /// The OpenAPI schema `ApiErrorBodyDto`.
 struct ApiErrorBody: Codable, Equatable, Sendable {
   /// HTTP status code.
-  let statusCode: Double
+  let statusCode: Int
   /// Stable, machine-readable error code. Present on every error; branch on this rather than on
   /// `message`.
   let code: String
@@ -155,6 +155,14 @@ struct ApiErrorBody: Codable, Equatable, Sendable {
   let correlationID: String?
   /// Field-level validation messages, present only on 400 responses from request-body validation.
   let details: [String]?
+  /// Structured detail about the refusal, present only on the errors that carry it; its fields
+  /// depend on `code`. For example, a version mismatch (`version_mismatch`, `409`) carries
+  /// `current`, the record as the server holds it now, and `attempted_version`, the version the
+  /// request sent; a plan limit (`plan_limit_exceeded`, `409`) carries `dimension`, `current_plan`,
+  /// `limit`, `used`, `required_plan` and `upgrade_url`; and an identity invitation whose access
+  /// window has ended (`invite.window_ended`, `400`) carries `effective_to`. Absent on every error
+  /// that carries no detail.
+  let data: [String: JSONValue]?
 
   enum CodingKeys: String, CodingKey {
     case statusCode
@@ -165,5 +173,6 @@ struct ApiErrorBody: Codable, Equatable, Sendable {
     case method
     case correlationID = "correlation_id"
     case details
+    case data
   }
 }
