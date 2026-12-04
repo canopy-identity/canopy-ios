@@ -160,7 +160,6 @@ A failure is a `CanopyError`, carrying the same error codes as Canopy's other SD
 
 - [Native & Mobile Apps](https://canopy-io.com/docs/authentication/native-apps)
 - [iOS SDK](https://canopy-io.com/docs/sdks-and-libraries/ios)
-- [Changelog](./CHANGELOG.md)
 
 ## Contributing
 
