@@ -60,7 +60,7 @@ struct OAuthTokenResponse: Codable, Equatable, Sendable {
   let idToken: String?
   let tokenType: String
   /// Access token lifetime in seconds
-  let expiresIn: Double
+  let expiresIn: Int
   /// Refresh token. Rotates on every use: the one presented stops working. Not issued on the
   /// `client_credentials` grant or a token exchange.
   let refreshToken: String?

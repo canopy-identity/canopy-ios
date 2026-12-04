@@ -16,12 +16,15 @@ struct UnsupportedSchema: Error, CustomStringConvertible {
 ///
 /// Each schema becomes an internal `Codable`, `Equatable`, `Sendable` struct
 /// named after the schema without its `Dto` suffix, with no runtime library
-/// behind it. What it handles:
+/// behind it beyond the SDK's own `JSONValue`. What it handles:
 ///
 /// - an object schema with `properties` and `required`;
 /// - properties of type `string`, `number` (`Double`), `integer` (`Int`),
 ///   `boolean` and `array`, a `$ref` to another listed schema, and a `string`
 ///   with an `enum`, which becomes a nested open type (below);
+/// - a free-form object property (`type: object` with
+///   `additionalProperties: true` and no `properties`), whose fields the
+///   document does not name, as `[String: JSONValue]`;
 /// - `nullable`, and a property not in `required`, both as an optional;
 /// - `description`, as a documentation comment; `example`, `minItems` and
 ///   `maxItems`, which say nothing about decoding, are ignored.
@@ -225,6 +228,18 @@ struct SwiftEmitter {
       }
 
       return "[\(try type(of: items, at: "\(location)[]", nullable: false))]"
+    case .string("object"):
+      try Self.allowOnly(
+        Set(["type", "additionalProperties"]).union(nullableKeyword), in: schema, at: location)
+
+      guard case .bool(true) = schema["additionalProperties"] else {
+        throw UnsupportedSchema(
+          location: location,
+          reason: "an inline object is handled only with additionalProperties: true"
+        )
+      }
+
+      return "[String: JSONValue]"
     default:
       throw UnsupportedSchema(location: location, reason: "a schema of this type is not handled")
     }
