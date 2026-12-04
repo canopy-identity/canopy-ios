@@ -2,10 +2,6 @@
 
 The official Swift client library for [Canopy](https://canopy-io.com), hierarchical identity and access management for B2B SaaS.
 
-## Status
-
-In development, and not yet ready for production use. Versions stay below 1.0 while the SDK takes shape, and a minor version may change what callers write.
-
 ## What it does
 
 `CanopyClient` signs a person in to your app through Canopy's hosted login and holds their session:
@@ -38,7 +34,7 @@ targets: [
 ]
 ```
 
-`.upToNextMinor` keeps you on one 0.x minor version until you choose to move, since a minor version may change what callers write while the SDK is below 1.0.
+`.upToNextMinor` keeps you on one minor version until you choose to move.
 
 ## Usage
 
