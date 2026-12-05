@@ -8,8 +8,9 @@ public struct SignInOptions: Sendable, Equatable {
     /// Show the sign-in form whatever session the browser holds.
     case login
     /// Show no page: answer at once from the browser's Canopy session, or fail with an error
-    /// whose `needsSignIn` is true.
-    case none
+    /// whose `needsSignIn` is true. Sent as `prompt=none`; the case is not named `none` because
+    /// `prompt: .none` on an optional is Swift's own "no value", which would send no prompt.
+    case silent = "none"
   }
 
   /// Sent as `prompt` when set.
@@ -154,7 +155,7 @@ public final class CanopyClient: Sendable {
   /// replacing any session held.
   ///
   /// Throws `CancellationError` when the person closes the sheet; `CanopyError.refused` when
-  /// Canopy refused (`error.needsSignIn` for a `prompt: .none` sign-in that needs the person) or
+  /// Canopy refused (`error.needsSignIn` for a `prompt: .silent` sign-in that needs the person) or
   /// the answer failed its checks, which the snapshot's `error` then shows too;
   /// `CanopyError.unreachable` when Canopy could not be reached or its answer could not be read;
   /// and `CanopyError.refused` with the code `session_changed`, keeping nothing and revoking what
