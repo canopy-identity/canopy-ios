@@ -14,7 +14,7 @@ Sign people in to an iPhone app with [Canopy](https://canopy-io.com), through Ca
 Add the package by its repository address, `https://github.com/canopy-identity/canopy-ios`, at an exact version. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.2.2")
+.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.3.0")
 
 // and in your target's dependencies:
 .product(name: "Canopy", package: "canopy-ios")
@@ -117,7 +117,7 @@ try await canopy.signIn(SignInOptions(organization: organization.id))
 **Sign-in options** (`SignInOptions`)
 
 - `prompt: .login` shows the form even when the browser holds a Canopy session.
-- `prompt: SignInOptions.Prompt.none` shows no sign-in page: it answers at once from the browser's Canopy session, or fails with an error whose `needsSignIn` is true, as it always does when an `organization` is given too. Write the case in full: a bare `.none` there means no prompt at all in Swift, and the form shows.
+- `prompt: .silent` shows no sign-in page: it answers at once from the browser's Canopy session, or fails with an error whose `needsSignIn` is true, as it always does when an `organization` is given too. It is sent as `prompt=none`.
 - `organization` signs straight into an organization, by its id. `loginHint` is an email address to put in the form. `uiLocales` is the languages to show the hosted pages in, most preferred first (`"es fr"`).
 
 ```swift

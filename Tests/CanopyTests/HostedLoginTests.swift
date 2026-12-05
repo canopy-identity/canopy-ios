@@ -50,6 +50,17 @@ struct HostedLoginTests {
     #expect(await test.client.isSignedIn())
   }
 
+  @Test("a silent sign-in sends prompt=none")
+  func silentSignInSendsPromptNone() async throws {
+    let test = TestClient()
+
+    try await test.signIn(SignInOptions(prompt: .silent))
+
+    let opened = try #require(await test.sheet.opened.first)
+
+    #expect(queryOf(opened)["prompt"] == "none")
+  }
+
   @Test("each sign-in sends its own state, nonce and verifier")
   func signInValuesAreFresh() async throws {
     let test = TestClient()

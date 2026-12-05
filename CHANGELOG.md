@@ -9,6 +9,17 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
+### Changed
+
+- `SignInOptions.Prompt.none` is now `SignInOptions.Prompt.silent`. Written
+  as `prompt: .none`, the old case read as Swift's own "no value" for an
+  optional, so no `prompt` was sent and the sign-in form showed. Replace
+  `SignInOptions.Prompt.none` with `.silent`; it still sends `prompt=none`.
+  An app that wrote a bare `prompt: .none` keeps compiling and keeps showing
+  the form: change it to `.silent` for a sign-in with no page.
+
 ## [0.2.2] - 2026-12-04
 
 ### Fixed
