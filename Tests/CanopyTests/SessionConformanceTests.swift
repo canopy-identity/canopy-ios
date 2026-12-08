@@ -669,7 +669,7 @@ private func errorJSON(_ error: any Error) -> JSON {
   }
 
   switch error {
-  case .refused(let code, _, let status, let retryAfter):
+  case .refused(let code, _, let status, let retryAfter, _):
     var members = [JSON.Member(key: "kind", value: .string("refused"))]
 
     members.append(JSON.Member(key: "code", value: .string(code)))

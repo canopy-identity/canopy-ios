@@ -95,7 +95,8 @@ enum HTTPReading {
         code: "server_error",
         description: nil,
         status: response.status,
-        retryAfterSeconds: retryAfter(of: response)
+        retryAfterSeconds: retryAfter(of: response),
+        details: nil
       )
     }
 
@@ -123,8 +124,21 @@ enum HTTPReading {
       code: failure?["code"]?.stringValue ?? "server_error",
       description: failure?["message"]?.stringValue,
       status: response.status,
-      retryAfterSeconds: retryAfter(of: response)
+      retryAfterSeconds: retryAfter(of: response),
+      details: details(of: failure?["data"])
     )
+  }
+
+  /// What a refusal's `error.data` names that a caller acts on: the sign-up fields refused. A
+  /// `data` of another shape names nothing.
+  static func details(of data: JSONValue?) -> RefusalDetails? {
+    guard let data, let encoded = try? JSONEncoder().encode(data),
+      let refusal = try? JSONDecoder().decode(SignupFieldsRefusalData.self, from: encoded)
+    else {
+      return nil
+    }
+
+    return RefusalDetails(signupFields: refusal.fields)
   }
 
   /// A failed answer from the token or revocation endpoint: the OAuth shape (`error` a string)
@@ -136,7 +150,8 @@ enum HTTPReading {
         code: code,
         description: body["error_description"]?.stringValue,
         status: response.status,
-        retryAfterSeconds: retryAfter(of: response)
+        retryAfterSeconds: retryAfter(of: response),
+        details: nil
       )
     }
 

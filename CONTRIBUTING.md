@@ -38,8 +38,8 @@ Two kinds of file are generated from what Canopy publishes, and never edited by
 hand:
 
 - `Sources/Canopy/Generated/*.swift`: plain `Codable` Swift types for the
-  OpenAPI schemas listed in `Tools/sources.json`, one file per OpenAPI document.
-  A string `enum` in a schema becomes a `RawRepresentable` struct over
+  OpenAPI schemas listed in `Tools/sources.json` and every schema they refer
+  to, one file per OpenAPI document. A string `enum` in a schema becomes a `RawRepresentable` struct over
   `String` with one static constant per value the document names, never a
   Swift `enum`: a Swift enum fails to decode a value it does not list, so a
   value the API adds would break decoding in apps already shipped. The struct
@@ -47,6 +47,11 @@ hand:
 - `Tests/CanopyTests/Resources/session-conformance.json`: the session
   conformance cases, what a client signing a person in through Canopy's hosted
   login must do.
+- `Tests/CanopyTests/Resources/direct-conformance.json`: the Direct API
+  conformance cases, what a client signing a person in through its own form
+  must do. The tests replay each case whose capabilities `CanopyDirectClient`
+  declares (`body_refresh_token`, `native_form`) and skip, by name, those that
+  need one it does not.
 
 ```bash
 swift run --package-path Tools generate           # write them
@@ -57,7 +62,31 @@ The generator is its own package under `Tools/`, so an app that installs the
 SDK never resolves it. It handles only the schema constructs the listed schemas
 use, and stops with the schema and the keyword it does not handle rather than
 emit a type that decodes something else. To generate another schema, add its
-name to `Tools/sources.json` with every schema it refers to.
+name to `Tools/sources.json`; the schemas it refers to are generated with it.
+
+**Which types are public.** A generated type is internal unless the SDK hands
+it to callers. The `public` map of an OpenAPI source in `Tools/sources.json`
+names those: each key is a schema, each value its Swift name. A schema a public
+one refers to is public too, named by the map when it is listed there, or else
+by its schema name without the `ResponseDto` or `Dto` suffix. A key and a
+value that both end in `*` are a prefix rule, for a family of schemas whose
+root has a public name of its own: `"IdentityAuthTheme*": "DirectAuthTheme*"`
+names every public `IdentityAuthTheme…` schema the map does not list
+`DirectAuthTheme…`, so `IdentityAuthThemeColorsDto` is `DirectAuthThemeColors`,
+beside its root `DirectAuthTheme`. The longest prefix that matches wins, and a
+rule that names no public schema stops the generator. No public name ends in
+`Dto`, and none is a `typealias`. When two public schemas would take the same
+name, the generator stops: give one a name in the map. Request bodies stay
+internal; the client's methods take their fields as parameters.
+
+Beyond objects, arrays and string enums, the generator reads a `$ref` wrapped
+in a one-member `allOf` (how a nullable reference is written), a map of
+strings (`additionalProperties: { type: string }`), a map of sign-up answers
+(a `oneOf` of string, number and boolean, as `SignupAnswer`), and a free-form
+object (`additionalProperties: true`, as `JSONValue`), which it refuses in a
+public type. A string enum on an array's items becomes an open type named for
+one item. A value that is a Swift keyword names its constant in backticks
+(`` Transport.`internal` ``).
 
 `--check` fails when a committed file no longer matches what Canopy publishes.
 When a source cannot be reached (no network, or a 404 because Canopy has not
@@ -69,11 +98,12 @@ missing precondition, not a sign that the API changed.
 Each source is read from its published URL by default. Point one elsewhere,
 at a URL or a file path, with its override:
 
-| Source                        | Override                         |
-| ----------------------------- | -------------------------------- |
-| The OAuth OpenAPI document    | `CANOPY_OAUTH_SPEC_URL`          |
-| The portal OpenAPI document   | `CANOPY_PORTAL_SPEC_URL`         |
-| The session conformance cases | `CANOPY_SESSION_CONFORMANCE_URL` |
+| Source                           | Override                         |
+| -------------------------------- | -------------------------------- |
+| The OAuth OpenAPI document       | `CANOPY_OAUTH_SPEC_URL`          |
+| The portal OpenAPI document      | `CANOPY_PORTAL_SPEC_URL`         |
+| The session conformance cases    | `CANOPY_SESSION_CONFORMANCE_URL` |
+| The Direct API conformance cases | `CANOPY_DIRECT_CONFORMANCE_URL`  |
 
 ```bash
 CANOPY_PORTAL_SPEC_URL="$HOME/Development/canopy/apps/canopy-api/spec/openapi.portal.json" \

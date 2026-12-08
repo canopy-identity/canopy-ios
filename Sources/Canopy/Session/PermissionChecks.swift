@@ -89,16 +89,9 @@ func canopyError(_ error: any Error) -> CanopyError {
     code: "server_error",
     description: String(describing: error),
     status: nil,
-    retryAfterSeconds: nil
+    retryAfterSeconds: nil,
+    details: nil
   )
-}
-
-private struct EvaluateAnswer: Decodable {
-  let items: [IdentityPermissionDecision]
-}
-
-private struct PermissionList: Decodable {
-  let items: [String]
 }
 
 extension Session {
@@ -293,7 +286,7 @@ extension Session {
 
     do {
       let answer = try await apiRequest(
-        EvaluateAnswer.self,
+        ItemsEnvelope<IdentityPermissionDecision>.self,
         path: "/v1/identity/auth/me/permissions/evaluate",
         token: token,
         method: "POST",
@@ -366,7 +359,7 @@ extension Session {
     }
 
     return try await apiRequest(
-      PermissionList.self,
+      ItemsEnvelope<String>.self,
       path: "/v1/identity/auth/me/permissions",
       token: token,
       method: "GET",

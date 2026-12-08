@@ -1,7 +1,7 @@
 // Generates the files this repository keeps in step with what Canopy
-// publishes: Swift types for the OpenAPI schemas listed in Tools/sources.json,
-// written into Sources/Canopy/Generated/, and the session conformance cases,
-// written into Tests/CanopyTests/Resources/.
+// publishes: Swift types for the OpenAPI schemas listed in Tools/sources.json
+// and those they refer to, written into Sources/Canopy/Generated/, and the
+// conformance cases, written into Tests/CanopyTests/Resources/.
 //
 // Each is read from the URL Canopy publishes it at rather than vendored,
 // because this repository is separate from the API's. A copy made by hand or
@@ -29,6 +29,9 @@ struct SourceList: Decodable {
     let override: String
     let output: String
     let schemas: [String]
+    /// The Swift name of each schema emitted as a public type, by schema.
+    /// Every schema these refer to is public too.
+    let `public`: [String: String]?
   }
 
   struct ConformanceSource: Decodable {
@@ -56,7 +59,7 @@ struct ConfigurationError: Error, CustomStringConvertible {
 /// One file this tool keeps in step with something Canopy publishes.
 struct Artifact {
   enum Kind {
-    case openapi(schemas: [String])
+    case openapi(schemas: [String], publicNames: [String: String])
     case conformance
   }
 
@@ -87,12 +90,28 @@ struct Generate {
     }
 
     var failed = false
+    var declaredBy: [String: String] = [:]
 
     for artifact in artifacts {
       let generated: String
 
       do {
-        generated = try await produce(artifact)
+        let produced = try await produce(artifact)
+
+        generated = produced.content
+
+        // The generated files share one module, so a name two of them declare
+        // would not compile.
+        for name in produced.typeNames {
+          if let other = declaredBy[name] {
+            throw ConfigurationError(
+              description: "\(artifact.name) and \(other) both declare \(name); give one a "
+                + "name in the public map of Tools/sources.json"
+            )
+          }
+
+          declaredBy[name] = artifact.name
+        }
       } catch let error as Unreachable {
         if !checkOnly {
           printError("✗ generate: could not read \(artifact.source)\n  \(error.reason)")
@@ -201,7 +220,7 @@ struct Generate {
           output: root.appendingPathComponent(entry.output),
           source: environment[entry.override] ?? entry.url,
           canonicalSource: entry.url,
-          kind: .openapi(schemas: entry.schemas),
+          kind: .openapi(schemas: entry.schemas, publicNames: entry.public ?? [:]),
           staleAdvice: "If the API changed in a way that breaks callers, say so in CHANGELOG.md."
         )
       )
@@ -227,16 +246,11 @@ struct Generate {
       throw ConfigurationError(description: "two entries write the same file")
     }
 
-    let typeNames = list.openapi.flatMap(\.schemas).map(SwiftEmitter.typeName)
-
-    guard Set(typeNames).count == typeNames.count else {
-      throw ConfigurationError(description: "two listed schemas make the same Swift type name")
-    }
-
     return artifacts
   }
 
-  static func produce(_ artifact: Artifact) async throws -> String {
+  /// The file's content, and the Swift type names it declares.
+  static func produce(_ artifact: Artifact) async throws -> (content: String, typeNames: [String]) {
     let bytes = try await read(artifact.source)
     let document: JSON
 
@@ -247,14 +261,15 @@ struct Generate {
     }
 
     switch artifact.kind {
-    case .openapi(let schemas):
-      let emitter = try SwiftEmitter(document: document, listed: schemas)
+    case .openapi(let schemas, let publicNames):
+      let emitter = try SwiftEmitter(document: document, listed: schemas, publicNames: publicNames)
+      let content = try emitter.emit(header: swiftHeader(source: artifact.canonicalSource))
 
-      return try emitter.emit(header: swiftHeader(source: artifact.canonicalSource))
+      return (content, emitter.order.compactMap { emitter.names[$0] })
     case .conformance:
       // Re-serialized, so the committed bytes depend on the content alone and
       // not on how the source happened to be formatted.
-      return document.formatted()
+      return (document.formatted(), [])
     }
   }
 
@@ -266,9 +281,9 @@ struct Generate {
     // GENERATED FILE: do not edit.
     //
     // Produced by `swift run --package-path Tools generate` from Canopy's published OpenAPI
-    // document, for the schemas listed in Tools/sources.json. Edit the API, not this file:
-    // `swift run --package-path Tools generate --check` fails when it is stale, so a hand edit
-    // is reverted by the next run.
+    // document, for the schemas listed in Tools/sources.json and every schema they refer to.
+    // Edit the API, not this file: `swift run --package-path Tools generate --check` fails when
+    // it is stale, so a hand edit is reverted by the next run.
     //
     // Source: \(source)
 

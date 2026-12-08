@@ -89,7 +89,7 @@ private final class SheetPresentation: NSObject, ASWebAuthenticationPresentation
     target: CallbackTarget,
     anchor: (@MainActor @Sendable () -> ASPresentationAnchor)?
   ) async throws -> URL {
-    let presentation = SheetPresentation(anchor: anchor?() ?? defaultAnchor())
+    let presentation = SheetPresentation(anchor: anchor?() ?? DefaultPresentationAnchor.keyWindow())
 
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
@@ -192,8 +192,13 @@ private final class SheetPresentation: NSObject, ASWebAuthenticationPresentation
 
     return .failure(error ?? CancellationError())
   }
+}
 
-  private static func defaultAnchor() -> ASPresentationAnchor {
+/// The window a system sheet or prompt is presented over when the app names none.
+@MainActor
+enum DefaultPresentationAnchor {
+  /// The app's key window, else its first window, in the foreground scene when there is one.
+  static func keyWindow() -> ASPresentationAnchor {
     #if canImport(UIKit)
       let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
       let active = scenes.filter { $0.activationState == .foregroundActive }

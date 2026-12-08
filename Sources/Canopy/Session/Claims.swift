@@ -65,7 +65,8 @@ public struct SessionSnapshot: Sendable, Equatable {
   /// Where the session stands.
   public enum Status: Sendable, Equatable {
     /// The stored session has not been read yet: until `restoreSession()` or the first call that
-    /// needs a token, or a sign-in, settles it.
+    /// needs a token, or a sign-in, settles it. For `CanopyDirectClient`, until `start()` has
+    /// traded the stored refresh token.
     case loading
     /// Tokens are held.
     case signedIn
@@ -77,6 +78,9 @@ public struct SessionSnapshot: Sendable, Equatable {
   public let status: Status
   /// The ID token's claims while signed in, else `nil`.
   public let claims: IDTokenClaims?
+  /// The signed-in person while signed in through the Direct API (`CanopyDirectClient`), else
+  /// `nil`. A Hosted Login session names the person in `claims` instead.
+  public let identity: DirectIdentity?
   /// Why the last sign-in failed or the session ended on its own, or `nil`.
   /// `error.needsSignIn` means show your sign-in button.
   public let error: CanopyError?

@@ -1,9 +1,9 @@
 // GENERATED FILE: do not edit.
 //
 // Produced by `swift run --package-path Tools generate` from Canopy's published OpenAPI
-// document, for the schemas listed in Tools/sources.json. Edit the API, not this file:
-// `swift run --package-path Tools generate --check` fails when it is stale, so a hand edit
-// is reverted by the next run.
+// document, for the schemas listed in Tools/sources.json and every schema they refer to.
+// Edit the API, not this file: `swift run --package-path Tools generate --check` fails when
+// it is stale, so a hand edit is reverted by the next run.
 //
 // Source: https://canopy-io.com/openapi/oauth.json
 

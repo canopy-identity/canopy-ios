@@ -23,7 +23,8 @@ let package = Package(
       name: "CanopyTests",
       dependencies: ["Canopy"],
       resources: [
-        .copy("Resources/session-conformance.json")
+        .copy("Resources/session-conformance.json"),
+        .copy("Resources/direct-conformance.json"),
       ]
     ),
   ],

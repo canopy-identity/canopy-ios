@@ -9,6 +9,12 @@ struct StoredSession: Codable, Sendable, Equatable {
   var expiresAt: Date
 }
 
+/// What a Direct API session keeps between launches: the refresh token alone. The access token
+/// and the identity are held in memory, and are had again by trading it.
+struct StoredRefreshToken: Codable, Sendable, Equatable {
+  var refreshToken: String
+}
+
 /// What an endpoint issued: a sign-in's tokens, or a refresh's.
 struct IssuedTokens: Sendable {
   var accessToken: String
@@ -16,6 +22,24 @@ struct IssuedTokens: Sendable {
   var idToken: String?
   /// The access token's lifetime in seconds.
   var expiresIn: Double
+  /// The signed-in person, as the Direct API names them. A Hosted Login answer names none.
+  var identity: DirectIdentity? = nil
+}
+
+/// What a session keeps in its store between launches.
+enum SessionPersistence: Sendable {
+  /// Every token, so the session is signed in as soon as the store is read (Hosted Login).
+  case tokens
+  /// The refresh token alone, so the session is signed in again only by trading it (the Direct
+  /// API, whose `start` refreshes once).
+  case refreshToken
+}
+
+/// A step-up proof: what the API issued when the person proved themselves again, sent on the
+/// routes that ask for it until it expires. Held in memory only.
+struct StepUpToken: Sendable {
+  var token: String
+  var expiresAt: Date
 }
 
 /// Why a refresh failed, as the session must act on it.
@@ -50,11 +74,25 @@ actor Session {
   let transport: any HTTPTransport
   let clock: SessionClock
 
+  /// The codes an account call is refused with when the session itself is over: the session
+  /// ends here too, as a refused refresh ends it.
+  static let sessionOverCodes: Set<String> = [
+    "login_required", "auth.invalid_token", "auth.missing_token", "auth.no_account_context",
+    "auth.account_deactivated",
+  ]
+
   private var store: any TokenStore
   private let refresher: any SessionRefresher
+  private let persistence: SessionPersistence
   private let onSessionEnd: (@Sendable (CanopyError) -> Void)?
 
   private var held: Held?
+  /// A refresh token read from the store and not yet traded (`SessionPersistence.refreshToken`).
+  private var storedRefreshToken: String?
+  /// Bumped each time the session ends, however it ends, so a sign-in answered after the session
+  /// it was asked in ended is not kept.
+  private var endingCount = 0
+  private var stepUp: StepUpToken?
   /// Whether the store has been read, or a sign-in or sign-out made memory the authority.
   private var restored = false
   /// Bumped whenever the session is replaced or ended, so a refresh that was asked for an
@@ -69,7 +107,8 @@ actor Session {
   /// asked before it lets any answer arrive.
   private(set) var callsReceived = 0
 
-  private(set) var snapshot = SessionSnapshot(status: .loading, claims: nil, error: nil)
+  private(set) var snapshot = SessionSnapshot(
+    status: .loading, claims: nil, identity: nil, error: nil)
 
   var permissions = PermissionChecks()
   var organizations = OrganizationList()
@@ -77,11 +116,13 @@ actor Session {
   /// The tokens held now, with their claims read once.
   private struct Held {
     var tokens: StoredSession
+    var identity: DirectIdentity?
     var idClaims: IDTokenClaims?
     var accessClaims: AccessTokenClaims?
 
-    init(_ tokens: StoredSession) {
+    init(_ tokens: StoredSession, identity: DirectIdentity? = nil) {
       self.tokens = tokens
+      self.identity = identity
       idClaims = tokens.idToken.flatMap { try? IDTokenClaims(values: JWT.claims(of: $0)) }
       accessClaims = try? AccessTokenClaims(values: JWT.claims(of: tokens.accessToken))
     }
@@ -91,6 +132,7 @@ actor Session {
     apiOrigin: String,
     store: sending any TokenStore,
     refresher: any SessionRefresher,
+    persistence: SessionPersistence = .tokens,
     transport: any HTTPTransport,
     clock: SessionClock,
     onSessionEnd: (@Sendable (CanopyError) -> Void)?
@@ -98,6 +140,7 @@ actor Session {
     self.apiOrigin = apiOrigin
     self.store = store
     self.refresher = refresher
+    self.persistence = persistence
     self.transport = transport
     self.clock = clock
     self.onSessionEnd = onSessionEnd
@@ -108,6 +151,14 @@ actor Session {
   var isSignedIn: Bool { held != nil }
   var idClaims: IDTokenClaims? { held?.idClaims }
   var accessClaims: AccessTokenClaims? { held?.accessClaims }
+  /// The signed-in person, for a Direct API session.
+  var identity: DirectIdentity? { held?.identity }
+  /// The refresh token in the store, whether or not a session is held (the Direct API).
+  var refreshTokenStored: String? { held?.tokens.refreshToken ?? storedRefreshToken }
+  /// Which session is held: it changes whenever one is opened or ends, and not on a refresh.
+  var mark: Int { epoch }
+  /// How many times a session has ended, for `open(with:ifEndings:)`.
+  var endings: Int { endingCount }
   /// The tokens held now, for signing out.
   var tokens: StoredSession? { held?.tokens }
 
@@ -127,6 +178,21 @@ actor Session {
     let data = try store.read()
 
     restored = true
+
+    if persistence == .refreshToken {
+      if let data, let stored = try? JSONDecoder().decode(StoredRefreshToken.self, from: data) {
+        // Nothing is held until `resume()` trades it: the status stays loading until then.
+        storedRefreshToken = stored.refreshToken
+      } else {
+        if data != nil {
+          try? store.delete()
+        }
+
+        setSnapshot(.signedOut, error: nil)
+      }
+
+      return
+    }
 
     if let data, let tokens = try? JSONDecoder().decode(StoredSession.self, from: data) {
       held = Held(tokens)
@@ -159,6 +225,53 @@ actor Session {
     keep(issued, previous: nil)
   }
 
+  /// A Direct API sign-in finished: its tokens replace whatever session was held. Throws
+  /// `sessionChanged`, keeping nothing, when a session ended since `endings` was read before the
+  /// request: an answer that arrives after a sign-out, or after every session was ended, is not
+  /// kept.
+  func open(with issued: IssuedTokens, ifEndings expected: Int) throws {
+    guard endingCount == expected else {
+      throw CanopyError.sessionChanged
+    }
+
+    restored = true
+    epoch += 1
+    stepUp = nil
+    keep(issued, previous: nil)
+  }
+
+  /// Restore a Direct API session when the app starts: return the person held, or trade the
+  /// stored refresh token once. `nil` when nobody is signed in: nothing stored, or the API
+  /// refused the token, which ends nothing, as no session was open. A refresh that could not
+  /// finish throws and settles nothing.
+  func resume() async throws -> DirectIdentity? {
+    if let held {
+      return held.identity
+    }
+
+    guard storedRefreshToken != nil else {
+      setSnapshot(.signedOut, error: nil)
+
+      return nil
+    }
+
+    do {
+      try await refresh()
+    } catch let error as CanopyError {
+      // A sign-in or sign-out settled the session while the refresh was answered: what it
+      // settled on stands, read below.
+      if error != .sessionChanged {
+        if error.endsSession {
+          return nil
+        }
+
+        throw error
+      }
+    }
+
+    return held?.identity
+  }
+
   /// A sign-in failed: the session, if any, stands, and the snapshot says why. Until the store
   /// has been read there is no knowing whether a session stands, so the status stays loading.
   func signInFailed(_ error: CanopyError) {
@@ -182,6 +295,109 @@ actor Session {
     ended(error: nil)
 
     return tokens
+  }
+
+  /// The person signed out of a Direct API session: forget it, and return its access token and
+  /// the refresh token in the store, in the same step.
+  func signOutDirect() -> (accessToken: String?, refreshToken: String?) {
+    let accessToken = held?.tokens.accessToken
+    let refreshToken = refreshTokenStored
+
+    signOutCount += 1
+    ended(error: nil)
+
+    return (accessToken, refreshToken)
+  }
+
+  /// Every session of the person was ended, this one with them, or the API said this one is
+  /// over: end it and report it once.
+  func endOnItsOwn(_ error: CanopyError) {
+    endedOnItsOwn(error)
+  }
+
+  // MARK: - Step-up
+
+  /// Hold a step-up proof, when the session it was asked in is still the one held.
+  func holdStepUp(_ proof: StepUpToken, ifMark expected: Int) throws {
+    guard held != nil, epoch == expected else {
+      throw CanopyError.sessionChanged
+    }
+
+    stepUp = proof
+  }
+
+  /// Whether a step-up proof stands now; one past its expiry is dropped.
+  var holdsStepUp: Bool {
+    currentStepUp() != nil
+  }
+
+  func clearStepUp() {
+    stepUp = nil
+  }
+
+  private func currentStepUp() -> String? {
+    if let stepUp, clock.now() < stepUp.expiresAt {
+      return stepUp.token
+    }
+
+    stepUp = nil
+
+    return nil
+  }
+
+  // MARK: - Calls to the person's own routes
+
+  /// `authorizedSend`, as a call from the app.
+  func callAuthorized(_ request: HTTPRequest, stepUp: Bool) async throws -> HTTPResponse {
+    try receiveCall()
+
+    return try await authorizedSend(request, stepUp: stepUp)
+  }
+
+  /// Keep the held person in step with a profile the API answered: the name after a rename, the
+  /// address after an email change.
+  func follow(_ identity: DirectIdentity) {
+    guard let current = held, current.identity?.id == identity.id, current.identity != identity
+    else {
+      return
+    }
+
+    held?.identity = identity
+    setSnapshot(.signedIn, error: snapshot.error)
+  }
+
+  /// One call to the signed-in person's own routes: the access token as the bearer (refreshed
+  /// first when it is within the leeway of expiring), and the step-up proof while one stands
+  /// when `stepUp` says the route reads it. A refusal saying the session is over ends the session
+  /// here too, once. Throws `login_required`, sending nothing, when nobody is signed in.
+  func authorizedSend(_ request: HTTPRequest, stepUp: Bool) async throws -> HTTPResponse {
+    guard let token = try await accessToken() else {
+      throw CanopyError.notSignedIn
+    }
+
+    let asked = epoch
+    var request = request
+
+    request.headers["Authorization"] = "Bearer \(token)"
+
+    if stepUp, let proof = currentStepUp() {
+      request.headers["x-mfa-step-up-token"] = proof
+    }
+
+    let response = try await HTTPReading.send(request, over: transport)
+
+    guard response.isSuccess else {
+      let error = HTTPReading.apiRefusal(
+        response, body: try HTTPReading.json(of: response, from: request.url))
+
+      if let code = error.code, Self.sessionOverCodes.contains(code), epoch == asked, held != nil {
+        endedOnItsOwn(error)
+      }
+
+      throw error
+    }
+
+    return response
   }
 
   // MARK: - The access token
@@ -232,13 +448,20 @@ actor Session {
   }
 
   private func performRefresh() async throws {
-    guard let current = held else {
-      throw CanopyError.noRefreshToken
-    }
+    let current = held
+    let refreshToken: String
 
-    guard let refreshToken = current.tokens.refreshToken else {
-      endedOnItsOwn(.noRefreshToken)
+    if let current {
+      guard let token = current.tokens.refreshToken else {
+        endedOnItsOwn(.noRefreshToken)
 
+        throw CanopyError.noRefreshToken
+      }
+
+      refreshToken = token
+    } else if let stored = storedRefreshToken {
+      refreshToken = stored
+    } else {
       throw CanopyError.noRefreshToken
     }
 
@@ -252,15 +475,25 @@ actor Session {
         throw CanopyError.sessionChanged
       }
 
+      // With no session open (a stored refresh token not yet traded), a refusal forgets the
+      // token and reports nothing: no session ended.
       switch failure {
       case .answered(let error):
         if error.endsSession {
-          endedOnItsOwn(error)
+          if current == nil {
+            ended(error: nil)
+          } else {
+            endedOnItsOwn(error)
+          }
         }
 
         throw error
       case .unusable(let error):
-        endedOnItsOwn(error)
+        if current == nil {
+          ended(error: nil)
+        } else {
+          endedOnItsOwn(error)
+        }
 
         throw error
       case .notSent(let error):
@@ -272,7 +505,7 @@ actor Session {
       throw CanopyError.sessionChanged
     }
 
-    keep(issued, previous: current.tokens)
+    keep(issued, previous: current, storedRefreshToken: refreshToken)
   }
 
   // MARK: - Calls from the app
@@ -345,15 +578,24 @@ actor Session {
 
   // MARK: - Internals
 
-  private func keep(_ issued: IssuedTokens, previous: StoredSession?) {
+  private func keep(
+    _ issued: IssuedTokens, previous: Held?, storedRefreshToken stored: String? = nil
+  ) {
     let tokens = StoredSession(
       accessToken: issued.accessToken,
-      refreshToken: issued.refreshToken ?? previous?.refreshToken,
-      idToken: issued.idToken ?? previous?.idToken,
+      refreshToken: issued.refreshToken ?? previous?.tokens.refreshToken ?? stored,
+      idToken: issued.idToken ?? previous?.tokens.idToken,
       expiresAt: clock.now().addingTimeInterval(issued.expiresIn)
     )
+    let identity = issued.identity ?? previous?.identity
 
-    held = Held(tokens)
+    // A proof earned as one person does not stand for another.
+    if let previous, previous.identity?.id != identity?.id {
+      stepUp = nil
+    }
+
+    held = Held(tokens, identity: identity)
+    storedRefreshToken = nil
     persist(tokens)
 
     // A new token can carry other permissions and memberships: answers held for the old one no
@@ -371,8 +613,11 @@ actor Session {
   /// Nobody is signed in, and nothing held stands.
   private func ended(error: CanopyError?) {
     held = nil
+    storedRefreshToken = nil
+    stepUp = nil
     restored = true
     epoch += 1
+    endingCount += 1
     try? store.delete()
     clearHeldAnswers()
     setSnapshot(.signedOut, error: error)
@@ -381,8 +626,21 @@ actor Session {
   /// Writing is best effort: a store that cannot be written keeps the session for this launch
   /// only, and the next launch starts signed out or with the tokens written last.
   private func persist(_ tokens: StoredSession) {
-    if let data = try? JSONEncoder().encode(tokens) {
-      try? store.write(data)
+    switch persistence {
+    case .tokens:
+      if let data = try? JSONEncoder().encode(tokens) {
+        try? store.write(data)
+      }
+    case .refreshToken:
+      guard let refreshToken = tokens.refreshToken else {
+        try? store.delete()
+
+        return
+      }
+
+      if let data = try? JSONEncoder().encode(StoredRefreshToken(refreshToken: refreshToken)) {
+        try? store.write(data)
+      }
     }
   }
 
@@ -395,6 +653,7 @@ actor Session {
     snapshot = SessionSnapshot(
       status: status,
       claims: status == .signedIn ? held?.idClaims : nil,
+      identity: status == .signedIn ? held?.identity : nil,
       error: error
     )
     emit()
