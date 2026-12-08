@@ -191,6 +191,14 @@ public struct DirectAuthConfig: Codable, Equatable, Sendable {
   /// /v1/identity/auth/login/passkey/options` and `/verify`). A passkey sign-in counts as the
   /// second factor.
   public let passkeyLoginEnabled: Bool
+  /// Whether a phone app holding this publishable key can run a passkey ceremony in this
+  /// Environment: the key is `native`, a relying party a phone will let the app use resolves (the
+  /// Environment's `webauthn_rp_id` once its domain serves the files naming the apps, otherwise its
+  /// active custom auth domain), and at least one active OAuth client names an iOS or Android app.
+  /// Always `false` for a `web` key. When it is `false`, a passkey ceremony started with a `native`
+  /// key answers `403` (`auth.native_passkeys_unavailable`), and a sign-in that requires a second
+  /// factor offers none of the person's passkeys.
+  public let nativePasskeysAvailable: Bool
   /// Whether single sign-on is a way into this Environment: an active end-user SSO connection is
   /// bound to it, the developer's or an organization's. With this, password and email-OTP login all
   /// off, an email leads nowhere, so a login page offers only its passkey and provider buttons.
@@ -250,6 +258,7 @@ public struct DirectAuthConfig: Codable, Equatable, Sendable {
     case passwordLoginEnabled = "password_login_enabled"
     case emailOtpLoginEnabled = "email_otp_login_enabled"
     case passkeyLoginEnabled = "passkey_login_enabled"
+    case nativePasskeysAvailable = "native_passkeys_available"
     case ssoLoginEnabled = "sso_login_enabled"
     case socialProviders = "social_providers"
     case allowSelfSignup = "allow_self_signup"

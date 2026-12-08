@@ -31,6 +31,14 @@ Each released version's section is the body of its GitHub Release, verbatim.
   dismissed prompt throws `passkey_cancelled`, and a device that cannot run
   it `passkey_failed`. The app lists the Environment's passkey domain under
   its Associated Domains entitlement as `webcredentials:<domain>`.
+- `DirectAuthConfig.nativePasskeysAvailable`, read through `getConfig()`, says
+  whether an app holding the native key can run a passkey prompt in the
+  Environment: it needs a relying party a phone app can use and an active
+  OAuth client naming an iOS or Android app. While it is `false`, every
+  passkey call throws `CanopyError.refused` with the code
+  `auth.native_passkeys_unavailable` and status 403 before the system's
+  prompt opens, and a second factor offers no `webauthn`, so hide the
+  passkey buttons.
 - `CanopyDirectClient` keeps the remembered device a second factor answered
   with `rememberDevice` gives it, in a Keychain item of its own apart from the
   session, and sends it with every password, emailed-code, passkey and single

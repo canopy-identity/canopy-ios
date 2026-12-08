@@ -172,13 +172,12 @@ case .mfaEnrollmentRequired, .profileCompletionRequired, .verifyEmail:
 
 **Passkeys and security keys.** `signInWithPasskey`, `verifyMfaWebAuthn`, `enrollWebAuthn`, `addSecurityKey`, `addSignInPasskey` and `stepUpWithPasskey` open the system's prompt, which offers the person's passkeys and security keys together. The person dismissing it, or holding no key that answers, throws `passkey_cancelled`; a device that cannot run it throws `passkey_failed`. Passkeys saved in iCloud Keychain need iOS 16; on iOS 15 a security key is the key the person can use.
 
-A passkey belongs to a domain, the Environment's passkey relying party, and iOS lets an app use it only when the domain names the app. To offer them in your app:
+With the native key, Canopy runs each passkey call under the domain iOS trusts your app with, and accepts an answer only from your own apps:
 
-1. Set the Environment's **Passkey relying party** to a domain of yours ([Passkeys and your domain](https://canopy-io.com/docs/multi-factor#relying-party)).
-2. Add `webcredentials:<that domain>` to your app's Associated Domains entitlement.
-3. Serve the app's identifier under `webcredentials` in the domain's `/.well-known/apple-app-site-association`; once a public OAuth client of the Environment names your app, **Phone app files** under the relying party shows what to add.
-
-Without these, the system refuses every prompt and the call throws `passkey_failed`.
+- **Which domain.** The Environment's own **Relying-party id**, once its domain serves the files that name your apps and you turn on **Use this domain for passkeys in phone apps** beside it; otherwise its active custom auth domain, which serves those files itself. For the iOS app, the file is the domain's `/.well-known/apple-app-site-association`, naming the app under `webcredentials`; **Phone app files**, under the Environment's **Passkey relying party**, shows what to add to it. Add `webcredentials:<that domain>` to the app's Associated Domains entitlement too: without it, the system refuses every prompt and the call throws `passkey_failed`.
+- **Which apps.** Fill in **iOS team ID** and **iOS bundle ID** in the **Phone app** group of one of the Environment's active public OAuth clients. Canopy accepts a passkey answer only from an app named there.
+- **Whether to offer them.** `getConfig().nativePasskeysAvailable` is `true` when the Environment has a domain for its phone apps and an active public OAuth client names one. Offer passkeys in your form only while it is `true`. Otherwise every passkey call throws `CanopyError.refused` with the code `auth.native_passkeys_unavailable` (`status` 403), and a second-factor challenge offers no passkey.
+- **Which passkeys.** A passkey works only on the domain it was made for, so the app is offered the person's passkeys made for its domain, such as one made on your website when its **Relying-party id** is the same domain, and not one made for another domain.
 
 **The session.** `getAccessToken()`, `refresh()`, `getSnapshot()`, `changes()`, `getAccessTokenClaims()`, the permission checks and `listOrganizations()` work as they do on `CanopyClient`. `getIdentity()` returns the person Canopy last named, and the snapshot carries it as `identity`.
 

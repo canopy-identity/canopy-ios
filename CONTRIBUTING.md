@@ -50,7 +50,7 @@ hand:
 - `Tests/CanopyTests/Resources/direct-conformance.json`: the Direct API
   conformance cases, what a client signing a person in through its own form
   must do. The tests replay each case whose capabilities `CanopyDirectClient`
-  declares (`body_refresh_token`, `native_form`) and skip, by name, those that
+  declares (`body_refresh_token`, `passkey`, `native_form`) and skip, by name, those that
   need one it does not.
 
 ```bash

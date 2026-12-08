@@ -44176,6 +44176,7 @@
                     "password_login_enabled": true,
                     "email_otp_login_enabled": false,
                     "passkey_login_enabled": false,
+                    "native_passkeys_available": false,
                     "sso_login_enabled": true,
                     "social_providers": [],
                     "allow_self_signup": false,
@@ -44269,6 +44270,7 @@
               "password_login_enabled": true,
               "email_otp_login_enabled": false,
               "passkey_login_enabled": false,
+              "native_passkeys_available": false,
               "sso_login_enabled": true,
               "social_providers": [],
               "allow_self_signup": false,
@@ -44369,6 +44371,7 @@
               "password_login_enabled": true,
               "email_otp_login_enabled": false,
               "passkey_login_enabled": false,
+              "native_passkeys_available": false,
               "sso_login_enabled": true,
               "social_providers": [],
               "allow_self_signup": false,
@@ -46596,6 +46599,7 @@
                     "password_login_enabled": true,
                     "email_otp_login_enabled": false,
                     "passkey_login_enabled": false,
+                    "native_passkeys_available": false,
                     "sso_login_enabled": true,
                     "social_providers": [],
                     "allow_self_signup": false,
@@ -46689,6 +46693,7 @@
               "password_login_enabled": true,
               "email_otp_login_enabled": false,
               "passkey_login_enabled": false,
+              "native_passkeys_available": false,
               "sso_login_enabled": true,
               "social_providers": [],
               "allow_self_signup": false,
@@ -46776,6 +46781,432 @@
               "status": "signed_out",
               "identity": null,
               "access_token": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "config-reads-native",
+      "description": "The configuration a native key reads says whether its passkeys can run in the app: native_passkeys_available is true while the Environment's relying party serves the files that name its phone apps and an active client names one, and a client that offers passkeys offers them only then. The Environment stops serving the files; a client that starts again reads the configuration again, and it is false. A web key's configuration always says false.",
+      "requires": [
+        "body_refresh_token"
+      ],
+      "client": {
+        "base_url": "https://auth.example.test",
+        "publishable_key": "pk_conformance_native"
+      },
+      "steps": [
+        {
+          "call": {
+            "name": "get_config"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "path": "/v1/identity/auth/config",
+                "query": {
+                  "publishable_key": "pk_conformance_native"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "environment_id": "00000000-0000-4000-8000-000000000001",
+                    "password_login_enabled": true,
+                    "email_otp_login_enabled": false,
+                    "passkey_login_enabled": false,
+                    "native_passkeys_available": true,
+                    "sso_login_enabled": true,
+                    "social_providers": [],
+                    "allow_self_signup": false,
+                    "organizations_create_on_signup": false,
+                    "organizations_membership_required": false,
+                    "require_captcha_login": false,
+                    "require_captcha_signup": false,
+                    "auth_links_base_url": null,
+                    "mfa_trusted_device_days": 0,
+                    "password_policy": {
+                      "min_length": 8,
+                      "max_length": 64,
+                      "require_uppercase": false,
+                      "require_lowercase": false,
+                      "require_numbers": false,
+                      "require_special_char": false,
+                      "breach_check": true
+                    },
+                    "branding": {
+                      "product_name": null,
+                      "logo_url": null,
+                      "logo_kind": "full",
+                      "hosted_product_name": "show",
+                      "hosted_logo": "show",
+                      "logo_dark_url": null,
+                      "favicon_url": null,
+                      "color_scheme": "light",
+                      "primary_color": "#0066cc",
+                      "background_color": null,
+                      "text_color": null,
+                      "surface_color": null,
+                      "primary_dark_color": null,
+                      "background_dark_color": null,
+                      "text_dark_color": null,
+                      "surface_dark_color": null,
+                      "layout": "card",
+                      "background_style": "color",
+                      "gradient_start_color": null,
+                      "gradient_end_color": null,
+                      "gradient_start_dark_color": null,
+                      "gradient_end_dark_color": null,
+                      "background_image_url": null,
+                      "background_image_dark_url": null,
+                      "panel_heading": null,
+                      "panel_text": null,
+                      "panel_image_url": null,
+                      "panel_image_dark_url": null,
+                      "corner_radius": "medium",
+                      "card_style": "border",
+                      "card_shadow": "soft",
+                      "heading_font": null,
+                      "body_font": null,
+                      "support_url": null,
+                      "terms_url": null,
+                      "privacy_url": null,
+                      "notice_html": null,
+                      "footer_html": null,
+                      "attribution": false
+                    },
+                    "signup_fields": [
+                      {
+                        "key": "first_name",
+                        "type": "built_in",
+                        "required": true
+                      },
+                      {
+                        "key": "email",
+                        "type": "built_in",
+                        "required": true
+                      },
+                      {
+                        "key": "password",
+                        "type": "built_in",
+                        "required": true
+                      }
+                    ],
+                    "product_display_name": "Direct Conformance Recording",
+                    "languages": [
+                      "en"
+                    ],
+                    "default_language": "en"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "result": {
+              "environment_id": "00000000-0000-4000-8000-000000000001",
+              "password_login_enabled": true,
+              "email_otp_login_enabled": false,
+              "passkey_login_enabled": false,
+              "native_passkeys_available": true,
+              "sso_login_enabled": true,
+              "social_providers": [],
+              "allow_self_signup": false,
+              "organizations_create_on_signup": false,
+              "organizations_membership_required": false,
+              "require_captcha_login": false,
+              "require_captcha_signup": false,
+              "auth_links_base_url": null,
+              "mfa_trusted_device_days": 0,
+              "password_policy": {
+                "min_length": 8,
+                "max_length": 64,
+                "require_uppercase": false,
+                "require_lowercase": false,
+                "require_numbers": false,
+                "require_special_char": false,
+                "breach_check": true
+              },
+              "branding": {
+                "product_name": null,
+                "logo_url": null,
+                "logo_kind": "full",
+                "hosted_product_name": "show",
+                "hosted_logo": "show",
+                "logo_dark_url": null,
+                "favicon_url": null,
+                "color_scheme": "light",
+                "primary_color": "#0066cc",
+                "background_color": null,
+                "text_color": null,
+                "surface_color": null,
+                "primary_dark_color": null,
+                "background_dark_color": null,
+                "text_dark_color": null,
+                "surface_dark_color": null,
+                "layout": "card",
+                "background_style": "color",
+                "gradient_start_color": null,
+                "gradient_end_color": null,
+                "gradient_start_dark_color": null,
+                "gradient_end_dark_color": null,
+                "background_image_url": null,
+                "background_image_dark_url": null,
+                "panel_heading": null,
+                "panel_text": null,
+                "panel_image_url": null,
+                "panel_image_dark_url": null,
+                "corner_radius": "medium",
+                "card_style": "border",
+                "card_shadow": "soft",
+                "heading_font": null,
+                "body_font": null,
+                "support_url": null,
+                "terms_url": null,
+                "privacy_url": null,
+                "notice_html": null,
+                "footer_html": null,
+                "attribution": false
+              },
+              "signup_fields": [
+                {
+                  "key": "first_name",
+                  "type": "built_in",
+                  "required": true
+                },
+                {
+                  "key": "email",
+                  "type": "built_in",
+                  "required": true
+                },
+                {
+                  "key": "password",
+                  "type": "built_in",
+                  "required": true
+                }
+              ],
+              "product_display_name": "Direct Conformance Recording",
+              "languages": [
+                "en"
+              ],
+              "default_language": "en"
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "reload": true
+        },
+        {
+          "call": {
+            "name": "get_config"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "GET",
+                "path": "/v1/identity/auth/config",
+                "query": {
+                  "publishable_key": "pk_conformance_native"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "environment_id": "00000000-0000-4000-8000-000000000001",
+                    "password_login_enabled": true,
+                    "email_otp_login_enabled": false,
+                    "passkey_login_enabled": false,
+                    "native_passkeys_available": false,
+                    "sso_login_enabled": true,
+                    "social_providers": [],
+                    "allow_self_signup": false,
+                    "organizations_create_on_signup": false,
+                    "organizations_membership_required": false,
+                    "require_captcha_login": false,
+                    "require_captcha_signup": false,
+                    "auth_links_base_url": null,
+                    "mfa_trusted_device_days": 0,
+                    "password_policy": {
+                      "min_length": 8,
+                      "max_length": 64,
+                      "require_uppercase": false,
+                      "require_lowercase": false,
+                      "require_numbers": false,
+                      "require_special_char": false,
+                      "breach_check": true
+                    },
+                    "branding": {
+                      "product_name": null,
+                      "logo_url": null,
+                      "logo_kind": "full",
+                      "hosted_product_name": "show",
+                      "hosted_logo": "show",
+                      "logo_dark_url": null,
+                      "favicon_url": null,
+                      "color_scheme": "light",
+                      "primary_color": "#0066cc",
+                      "background_color": null,
+                      "text_color": null,
+                      "surface_color": null,
+                      "primary_dark_color": null,
+                      "background_dark_color": null,
+                      "text_dark_color": null,
+                      "surface_dark_color": null,
+                      "layout": "card",
+                      "background_style": "color",
+                      "gradient_start_color": null,
+                      "gradient_end_color": null,
+                      "gradient_start_dark_color": null,
+                      "gradient_end_dark_color": null,
+                      "background_image_url": null,
+                      "background_image_dark_url": null,
+                      "panel_heading": null,
+                      "panel_text": null,
+                      "panel_image_url": null,
+                      "panel_image_dark_url": null,
+                      "corner_radius": "medium",
+                      "card_style": "border",
+                      "card_shadow": "soft",
+                      "heading_font": null,
+                      "body_font": null,
+                      "support_url": null,
+                      "terms_url": null,
+                      "privacy_url": null,
+                      "notice_html": null,
+                      "footer_html": null,
+                      "attribution": false
+                    },
+                    "signup_fields": [
+                      {
+                        "key": "first_name",
+                        "type": "built_in",
+                        "required": true
+                      },
+                      {
+                        "key": "email",
+                        "type": "built_in",
+                        "required": true
+                      },
+                      {
+                        "key": "password",
+                        "type": "built_in",
+                        "required": true
+                      }
+                    ],
+                    "product_display_name": "Direct Conformance Recording",
+                    "languages": [
+                      "en"
+                    ],
+                    "default_language": "en"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "result": {
+              "environment_id": "00000000-0000-4000-8000-000000000001",
+              "password_login_enabled": true,
+              "email_otp_login_enabled": false,
+              "passkey_login_enabled": false,
+              "native_passkeys_available": false,
+              "sso_login_enabled": true,
+              "social_providers": [],
+              "allow_self_signup": false,
+              "organizations_create_on_signup": false,
+              "organizations_membership_required": false,
+              "require_captcha_login": false,
+              "require_captcha_signup": false,
+              "auth_links_base_url": null,
+              "mfa_trusted_device_days": 0,
+              "password_policy": {
+                "min_length": 8,
+                "max_length": 64,
+                "require_uppercase": false,
+                "require_lowercase": false,
+                "require_numbers": false,
+                "require_special_char": false,
+                "breach_check": true
+              },
+              "branding": {
+                "product_name": null,
+                "logo_url": null,
+                "logo_kind": "full",
+                "hosted_product_name": "show",
+                "hosted_logo": "show",
+                "logo_dark_url": null,
+                "favicon_url": null,
+                "color_scheme": "light",
+                "primary_color": "#0066cc",
+                "background_color": null,
+                "text_color": null,
+                "surface_color": null,
+                "primary_dark_color": null,
+                "background_dark_color": null,
+                "text_dark_color": null,
+                "surface_dark_color": null,
+                "layout": "card",
+                "background_style": "color",
+                "gradient_start_color": null,
+                "gradient_end_color": null,
+                "gradient_start_dark_color": null,
+                "gradient_end_dark_color": null,
+                "background_image_url": null,
+                "background_image_dark_url": null,
+                "panel_heading": null,
+                "panel_text": null,
+                "panel_image_url": null,
+                "panel_image_dark_url": null,
+                "corner_radius": "medium",
+                "card_style": "border",
+                "card_shadow": "soft",
+                "heading_font": null,
+                "body_font": null,
+                "support_url": null,
+                "terms_url": null,
+                "privacy_url": null,
+                "notice_html": null,
+                "footer_html": null,
+                "attribution": false
+              },
+              "signup_fields": [
+                {
+                  "key": "first_name",
+                  "type": "built_in",
+                  "required": true
+                },
+                {
+                  "key": "email",
+                  "type": "built_in",
+                  "required": true
+                },
+                {
+                  "key": "password",
+                  "type": "built_in",
+                  "required": true
+                }
+              ],
+              "product_display_name": "Direct Conformance Recording",
+              "languages": [
+                "en"
+              ],
+              "default_language": "en"
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
             }
           }
         }
@@ -49563,7 +49994,7 @@
     },
     {
       "name": "passkey-sign-in-native",
-      "description": "A passkey sign-in with a native key, the person naming no address. sign_in_with_passkey asks login/passkey/options with the publishable key alone, sent without credentials, and hands the options the API answered to the platform's authenticator as they are: every binary value is base64url text in the case, as the API sends it. The authenticator gives back the assertion of a passkey the person holds, and the client sends it as the API's response field, with the passkey_token the options answered, to login/passkey/verify, as a sign-in is sent. The passkey verifies the person and counts as both factors, so the Environment's second factor is not asked; the session opens and the client reports signed_in.",
+      "description": "A passkey sign-in with a native key, the person naming no address. sign_in_with_passkey asks login/passkey/options with the publishable key alone, sent without credentials, and hands the options the API answered to the platform's authenticator as they are: every binary value is base64url text in the case, as the API sends it. The authenticator gives back the assertion of a passkey the person holds, and the client sends it as the API's response field, with the passkey_token the options answered, to login/passkey/verify, as a sign-in is sent. The passkey verifies the person and counts as both factors, so the Environment's second factor is not asked; the session opens and the client reports signed_in. With a native key the options name the relying party the Environment's phone apps use, and the authenticator signs on the origin the Android app presents; the client hands the credential over as it came back.",
       "requires": [
         "body_refresh_token",
         "passkey"
@@ -49650,7 +50081,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -49677,7 +50108,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -53571,7 +54002,7 @@
     },
     {
       "name": "mfa-security-key-native",
-      "description": "A password sign-in with a native key stops at mfa_required, which offers webauthn. verify_mfa_webauthn sends the challenge token alone to mfa/challenge/webauthn/options, sent without credentials, and hands the options it answers to the platform's authenticator as they are; they name the person's own keys in allowCredentials. The assertion goes to mfa/challenge/webauthn/verify with the challenge token, no publishable key, sent with credentials as a sign-in is. The session opens; the client reports signed_in.",
+      "description": "A password sign-in with a native key stops at mfa_required, which offers webauthn. verify_mfa_webauthn sends the challenge token alone to mfa/challenge/webauthn/options, sent without credentials, and hands the options it answers to the platform's authenticator as they are; they name the person's own keys in allowCredentials. The assertion goes to mfa/challenge/webauthn/verify with the challenge token, no publishable key, sent with credentials as a sign-in is. The session opens; the client reports signed_in. With a native key the options name the relying party the Environment's phone apps use, and the authenticator signs on the origin the Android app presents; the client hands the credential over as it came back.",
       "requires": [
         "body_refresh_token",
         "passkey"
@@ -53747,7 +54178,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -53773,7 +54204,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -54038,7 +54469,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -54064,7 +54495,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -54455,7 +54886,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -54481,7 +54912,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
                       "signature": "webauthn-signature-1",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -54641,7 +55072,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTIiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTIiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAg",
                       "signature": "webauthn-signature-2",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -54668,7 +55099,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTIiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTIiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAg",
                       "signature": "webauthn-signature-2",
                       "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
@@ -57443,7 +57874,7 @@
     },
     {
       "name": "security-key-enrollment-native",
-      "description": "A sign-in with a native key stops at mfa_enrollment_required, which offers webauthn. enroll_webauthn sends the enrolment token with the publishable key to login/mfa-enroll/webauthn/options, sent without credentials, which answers the registration options and a new enrollment_token that continues the same enrolment. The client hands the options to the platform's authenticator as they are, and sends the new credential with that new token, and the publishable key, to login/mfa-enroll/webauthn/verify, sent with credentials. The session opens, and the answer carries the recovery codes of the person's first factor, which the client reports once in signed_in.",
+      "description": "A sign-in with a native key stops at mfa_enrollment_required, which offers webauthn. enroll_webauthn sends the enrolment token with the publishable key to login/mfa-enroll/webauthn/options, sent without credentials, which answers the registration options and a new enrollment_token that continues the same enrolment. The client hands the options to the platform's authenticator as they are, and sends the new credential with that new token, and the publishable key, to login/mfa-enroll/webauthn/verify, sent with credentials. The session opens, and the answer carries the recovery codes of the person's first factor, which the client reports once in signed_in. With a native key the options name the relying party the Environment's phone apps use, and the authenticator signs on the origin the Android app presents; the client hands the credential over as it came back.",
       "requires": [
         "body_refresh_token",
         "passkey"
@@ -57676,7 +58107,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUf-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAlFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEI7zrUJrQ3dQr8JE6Hawh1ilAQIDJiABIVgggoxX8Hq80rMK2Dept9EVtGpHj-zsWGhKF3ah5iYD0MciWCD9K1J0zoS7FMwGreSe0fAueCHAnC68DaBHIDkk658zGg",
                       "transports": [
                         "internal"
@@ -57704,7 +58135,7 @@
                     "clientExtensionResults": {},
                     "authenticatorAttachment": "platform",
                     "response": {
-                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJodHRwczovL2FwcC5leGFtcGxlLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
                       "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUf-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAlFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEI7zrUJrQ3dQr8JE6Hawh1ilAQIDJiABIVgggoxX8Hq80rMK2Dept9EVtGpHj-zsWGhKF3ah5iYD0MciWCD9K1J0zoS7FMwGreSe0fAueCHAnC68DaBHIDkk658zGg",
                       "transports": [
                         "internal"
@@ -57784,6 +58215,1037 @@
                 "jwt": "access-1"
               },
               "refresh_token": "refresh-token-1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "passkeys-native-unavailable",
+      "description": "A native key on an Environment with no relying party a phone app can use: its domain names no app and it has no custom auth domain. A ceremony whose options were answered while the Environment had one, and which loses it while the prompt is open, is refused at its verify with 403 auth.native_passkeys_unavailable: a passkey sign-in, a challenge, and an enrolment. Without one, every passkey ceremony the key starts is refused before the platform's authenticator is asked: a challenge opened while the Environment had one, asked for a security key's options after it lost it, with the same 403; a passkey sign-in's options with the same 403; a challenge opened after it, which offers no webauthn as the person's keys cannot answer in the app, with 400 mfa.challenge_factor_not_available; and a key's options at a sign-in's enrolment, which offers no webauthn either, with the 403. Each refusal leaves the client signed out.",
+      "requires": [
+        "body_refresh_token",
+        "passkey"
+      ],
+      "client": {
+        "base_url": "https://auth.example.test",
+        "publishable_key": "pk_conformance_native"
+      },
+      "steps": [
+        {
+          "call": {
+            "name": "sign_in_with_passkey"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login/passkey/options",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "json": {
+                  "publishable_key": "pk_conformance_native"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "passkey_token": "passkey-token-1",
+                    "options": {
+                      "rpId": "app.example.test",
+                      "challenge": "webauthn-challenge-1",
+                      "allowCredentials": [],
+                      "timeout": 300000,
+                      "userVerification": "required"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "authenticator": {
+                "ceremony": "get",
+                "options": {
+                  "rpId": "app.example.test",
+                  "challenge": "webauthn-challenge-1",
+                  "allowCredentials": [],
+                  "timeout": 300000,
+                  "userVerification": "required"
+                },
+                "result": {
+                  "credential": {
+                    "id": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "rawId": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "type": "public-key",
+                    "clientExtensionResults": {},
+                    "authenticatorAttachment": "platform",
+                    "response": {
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+                      "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
+                      "signature": "webauthn-signature-1",
+                      "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login/passkey/verify",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "passkey_token": "passkey-token-1",
+                  "response": {
+                    "id": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "rawId": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "type": "public-key",
+                    "clientExtensionResults": {},
+                    "authenticatorAttachment": "platform",
+                    "response": {
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTEiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+                      "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAQ",
+                      "signature": "webauthn-signature-1",
+                      "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "statusCode": 403,
+                    "code": "auth.native_passkeys_unavailable",
+                    "message": "Passkeys are not available to phone apps in this environment: it needs an active custom auth domain, or its own passkey domain confirmed to serve the files naming its apps.",
+                    "timestamp": {
+                      "served_time": 0
+                    },
+                    "path": "/v1/identity/auth/login/passkey/verify",
+                    "method": "POST",
+                    "correlation_id": "00000000-0000-4000-8000-000000000002"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "error": {
+              "kind": "refused",
+              "code": "auth.native_passkeys_unavailable",
+              "status": 403
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "sign_in_with_password",
+            "args": {
+              "email": "native-unavailable@example.test",
+              "password": "Conformance-Passw0rd!"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "email": "native-unavailable@example.test",
+                  "password": "Conformance-Passw0rd!"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "requires_mfa_challenge": true,
+                    "expires_in": 600,
+                    "identity": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "email": "native-unavailable@example.test",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace"
+                    },
+                    "mfa_challenge": {
+                      "challenge_token": "mfa-challenge-token-1",
+                      "available_factors": [
+                        "webauthn",
+                        "email_otp",
+                        "recovery_code"
+                      ],
+                      "expires_at": {
+                        "served_time": 600
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": "mfa_required",
+              "challenge_token": "mfa-challenge-token-1",
+              "factors": [
+                "webauthn",
+                "email_otp",
+                "recovery_code"
+              ],
+              "expires_at": {
+                "served_time": 600
+              },
+              "identity": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "email": "native-unavailable@example.test",
+                "first_name": "Ada",
+                "last_name": "Lovelace"
+              }
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "verify_mfa_webauthn",
+            "args": {
+              "challenge_token": "mfa-challenge-token-1"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/mfa/challenge/webauthn/options",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "json": {
+                  "challenge_token": "mfa-challenge-token-1"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "challenge": "webauthn-challenge-2",
+                    "timeout": 300000,
+                    "rpId": "app.example.test",
+                    "allowCredentials": [
+                      {
+                        "id": "HcB5okUy9RqEkYvdrU3Nvg",
+                        "type": "public-key"
+                      }
+                    ],
+                    "userVerification": "preferred"
+                  }
+                }
+              }
+            },
+            {
+              "authenticator": {
+                "ceremony": "get",
+                "options": {
+                  "challenge": "webauthn-challenge-2",
+                  "timeout": 300000,
+                  "rpId": "app.example.test",
+                  "allowCredentials": [
+                    {
+                      "id": "HcB5okUy9RqEkYvdrU3Nvg",
+                      "type": "public-key"
+                    }
+                  ],
+                  "userVerification": "preferred"
+                },
+                "result": {
+                  "credential": {
+                    "id": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "rawId": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "type": "public-key",
+                    "clientExtensionResults": {},
+                    "authenticatorAttachment": "platform",
+                    "response": {
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTIiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+                      "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAg",
+                      "signature": "webauthn-signature-2",
+                      "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/mfa/challenge/webauthn/verify",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "challenge_token": "mfa-challenge-token-1",
+                  "response": {
+                    "id": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "rawId": "HcB5okUy9RqEkYvdrU3Nvg",
+                    "type": "public-key",
+                    "clientExtensionResults": {},
+                    "authenticatorAttachment": "platform",
+                    "response": {
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTIiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+                      "authenticatorData": "f-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAkFAAAAAg",
+                      "signature": "webauthn-signature-2",
+                      "userHandle": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "statusCode": 403,
+                    "code": "auth.native_passkeys_unavailable",
+                    "message": "Passkeys are not available to phone apps in this environment: it needs an active custom auth domain, or its own passkey domain confirmed to serve the files naming its apps.",
+                    "timestamp": {
+                      "served_time": 0
+                    },
+                    "path": "/v1/identity/auth/mfa/challenge/webauthn/verify",
+                    "method": "POST",
+                    "correlation_id": "00000000-0000-4000-8000-000000000003"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "error": {
+              "kind": "refused",
+              "code": "auth.native_passkeys_unavailable",
+              "status": 403
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "sign_in_with_password",
+            "args": {
+              "email": "native-unavailable-enrol@example.test",
+              "password": "Conformance-Passw0rd!"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "email": "native-unavailable-enrol@example.test",
+                  "password": "Conformance-Passw0rd!"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "requires_mfa_challenge": false,
+                    "expires_in": 0,
+                    "identity": {
+                      "id": "00000000-0000-4000-8000-000000000004",
+                      "email": "native-unavailable-enrol@example.test",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace"
+                    },
+                    "requires_mfa_enrollment": true,
+                    "mfa_enrollment": {
+                      "enrollment_token": "mfa-enrollment-token-1",
+                      "available_factors": [
+                        "totp",
+                        "webauthn"
+                      ],
+                      "totp": {
+                        "otpauth_uri": "otpauth://totp/Direct%20Conformance%20Recording:native-unavailable-enrol%40example.test?secret=JBSWY3DPEHPK3PXP&period=30&digits=6&algorithm=SHA1&issuer=Direct%20Conformance%20Recording",
+                        "manual_entry_key": "JBSWY3DPEHPK3PXP"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": "mfa_enrollment_required",
+              "enrollment_token": "mfa-enrollment-token-1",
+              "factors": [
+                "totp",
+                "webauthn"
+              ],
+              "totp": {
+                "otpauth_uri": "otpauth://totp/Direct%20Conformance%20Recording:native-unavailable-enrol%40example.test?secret=JBSWY3DPEHPK3PXP&period=30&digits=6&algorithm=SHA1&issuer=Direct%20Conformance%20Recording",
+                "manual_entry_key": "JBSWY3DPEHPK3PXP"
+              },
+              "identity": {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "email": "native-unavailable-enrol@example.test",
+                "first_name": "Ada",
+                "last_name": "Lovelace"
+              }
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "enroll_webauthn",
+            "args": {
+              "enrollment_token": "mfa-enrollment-token-1"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login/mfa-enroll/webauthn/options",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "enrollment_token": "mfa-enrollment-token-1"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "enrollment_token": "mfa-enrollment-token-2",
+                    "options": {
+                      "challenge": "webauthn-challenge-3",
+                      "rp": {
+                        "name": "Direct Conformance Recording",
+                        "id": "app.example.test"
+                      },
+                      "user": {
+                        "id": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDA0",
+                        "name": "native-unavailable-enrol@example.test",
+                        "displayName": "Ada Lovelace"
+                      },
+                      "pubKeyCredParams": [
+                        {
+                          "alg": -8,
+                          "type": "public-key"
+                        },
+                        {
+                          "alg": -7,
+                          "type": "public-key"
+                        },
+                        {
+                          "alg": -257,
+                          "type": "public-key"
+                        }
+                      ],
+                      "timeout": 300000,
+                      "attestation": "none",
+                      "excludeCredentials": [],
+                      "authenticatorSelection": {
+                        "userVerification": "preferred",
+                        "residentKey": "preferred",
+                        "requireResidentKey": false
+                      },
+                      "extensions": {
+                        "credProps": true
+                      },
+                      "hints": []
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "authenticator": {
+                "ceremony": "create",
+                "options": {
+                  "challenge": "webauthn-challenge-3",
+                  "rp": {
+                    "name": "Direct Conformance Recording",
+                    "id": "app.example.test"
+                  },
+                  "user": {
+                    "id": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDA0",
+                    "name": "native-unavailable-enrol@example.test",
+                    "displayName": "Ada Lovelace"
+                  },
+                  "pubKeyCredParams": [
+                    {
+                      "alg": -8,
+                      "type": "public-key"
+                    },
+                    {
+                      "alg": -7,
+                      "type": "public-key"
+                    },
+                    {
+                      "alg": -257,
+                      "type": "public-key"
+                    }
+                  ],
+                  "timeout": 300000,
+                  "attestation": "none",
+                  "excludeCredentials": [],
+                  "authenticatorSelection": {
+                    "userVerification": "preferred",
+                    "residentKey": "preferred",
+                    "requireResidentKey": false
+                  },
+                  "extensions": {
+                    "credProps": true
+                  }
+                },
+                "result": {
+                  "credential": {
+                    "id": "DoF13RthgziAeBYPOkJdPg",
+                    "rawId": "DoF13RthgziAeBYPOkJdPg",
+                    "type": "public-key",
+                    "clientExtensionResults": {},
+                    "authenticatorAttachment": "platform",
+                    "response": {
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTMiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+                      "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUf-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAlFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEA6Bdd0bYYM4gHgWDzpCXT6lAQIDJiABIVggMlq5ObCHZftvlaviUk-80l9a6VppMdnwzktWZfpURSYiWCBxJP9zQvrJq2M7a_qzLq99Yz7KKexx5Z7jPdoowdU88g",
+                      "transports": [
+                        "internal"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login/mfa-enroll/webauthn/verify",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "enrollment_token": "mfa-enrollment-token-2",
+                  "response": {
+                    "id": "DoF13RthgziAeBYPOkJdPg",
+                    "rawId": "DoF13RthgziAeBYPOkJdPg",
+                    "type": "public-key",
+                    "clientExtensionResults": {},
+                    "authenticatorAttachment": "platform",
+                    "response": {
+                      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid2ViYXV0aG4tY2hhbGxlbmdlLTMiLCJvcmlnaW4iOiJhbmRyb2lkOmFway1rZXktaGFzaDpGRzNwZzhWekJsRFk3cm1WTHpUOFpCYWdnMExtSGI2b2lnU1dzal9QUk9VIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+                      "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViUf-q-z7pETLOA8ZV177VSPqMTdgr_qOZq_gULkBtVeAlFAAAAAAAAAAAAAAAAAAAAAAAAAAAAEA6Bdd0bYYM4gHgWDzpCXT6lAQIDJiABIVggMlq5ObCHZftvlaviUk-80l9a6VppMdnwzktWZfpURSYiWCBxJP9zQvrJq2M7a_qzLq99Yz7KKexx5Z7jPdoowdU88g",
+                      "transports": [
+                        "internal"
+                      ]
+                    }
+                  }
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "statusCode": 403,
+                    "code": "auth.native_passkeys_unavailable",
+                    "message": "Passkeys are not available to phone apps in this environment: it needs an active custom auth domain, or its own passkey domain confirmed to serve the files naming its apps.",
+                    "timestamp": {
+                      "served_time": 0
+                    },
+                    "path": "/v1/identity/auth/login/mfa-enroll/webauthn/verify",
+                    "method": "POST",
+                    "correlation_id": "00000000-0000-4000-8000-000000000005"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "error": {
+              "kind": "refused",
+              "code": "auth.native_passkeys_unavailable",
+              "status": 403
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "sign_in_with_password",
+            "args": {
+              "email": "native-unavailable@example.test",
+              "password": "Conformance-Passw0rd!"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "email": "native-unavailable@example.test",
+                  "password": "Conformance-Passw0rd!"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "requires_mfa_challenge": true,
+                    "expires_in": 600,
+                    "identity": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "email": "native-unavailable@example.test",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace"
+                    },
+                    "mfa_challenge": {
+                      "challenge_token": "mfa-challenge-token-2",
+                      "available_factors": [
+                        "webauthn",
+                        "email_otp",
+                        "recovery_code"
+                      ],
+                      "expires_at": {
+                        "served_time": 600
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": "mfa_required",
+              "challenge_token": "mfa-challenge-token-2",
+              "factors": [
+                "webauthn",
+                "email_otp",
+                "recovery_code"
+              ],
+              "expires_at": {
+                "served_time": 600
+              },
+              "identity": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "email": "native-unavailable@example.test",
+                "first_name": "Ada",
+                "last_name": "Lovelace"
+              }
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "verify_mfa_webauthn",
+            "args": {
+              "challenge_token": "mfa-challenge-token-2"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/mfa/challenge/webauthn/options",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "json": {
+                  "challenge_token": "mfa-challenge-token-2"
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "statusCode": 403,
+                    "code": "auth.native_passkeys_unavailable",
+                    "message": "Passkeys are not available to phone apps in this environment: it needs an active custom auth domain, or its own passkey domain confirmed to serve the files naming its apps.",
+                    "timestamp": {
+                      "served_time": 0
+                    },
+                    "path": "/v1/identity/auth/mfa/challenge/webauthn/options",
+                    "method": "POST",
+                    "correlation_id": "00000000-0000-4000-8000-000000000006"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "error": {
+              "kind": "refused",
+              "code": "auth.native_passkeys_unavailable",
+              "status": 403
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "sign_in_with_passkey"
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login/passkey/options",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "json": {
+                  "publishable_key": "pk_conformance_native"
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "statusCode": 403,
+                    "code": "auth.native_passkeys_unavailable",
+                    "message": "Passkeys are not available to phone apps in this environment: it needs an active custom auth domain, or its own passkey domain confirmed to serve the files naming its apps.",
+                    "timestamp": {
+                      "served_time": 0
+                    },
+                    "path": "/v1/identity/auth/login/passkey/options",
+                    "method": "POST",
+                    "correlation_id": "00000000-0000-4000-8000-000000000007"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "error": {
+              "kind": "refused",
+              "code": "auth.native_passkeys_unavailable",
+              "status": 403
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "sign_in_with_password",
+            "args": {
+              "email": "native-unavailable@example.test",
+              "password": "Conformance-Passw0rd!"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "email": "native-unavailable@example.test",
+                  "password": "Conformance-Passw0rd!"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "requires_mfa_challenge": true,
+                    "expires_in": 600,
+                    "identity": {
+                      "id": "00000000-0000-4000-8000-000000000001",
+                      "email": "native-unavailable@example.test",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace"
+                    },
+                    "mfa_challenge": {
+                      "challenge_token": "mfa-challenge-token-3",
+                      "available_factors": [
+                        "email_otp",
+                        "recovery_code"
+                      ],
+                      "expires_at": {
+                        "served_time": 600
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": "mfa_required",
+              "challenge_token": "mfa-challenge-token-3",
+              "factors": [
+                "email_otp",
+                "recovery_code"
+              ],
+              "expires_at": {
+                "served_time": 600
+              },
+              "identity": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "email": "native-unavailable@example.test",
+                "first_name": "Ada",
+                "last_name": "Lovelace"
+              }
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "verify_mfa_webauthn",
+            "args": {
+              "challenge_token": "mfa-challenge-token-3"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/mfa/challenge/webauthn/options",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "json": {
+                  "challenge_token": "mfa-challenge-token-3"
+                }
+              },
+              "response": {
+                "status": 400,
+                "body": {
+                  "error": {
+                    "statusCode": 400,
+                    "code": "mfa.challenge_factor_not_available",
+                    "message": "This factor is not available for the current challenge.",
+                    "timestamp": {
+                      "served_time": 0
+                    },
+                    "path": "/v1/identity/auth/mfa/challenge/webauthn/options",
+                    "method": "POST",
+                    "correlation_id": "00000000-0000-4000-8000-000000000008"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "error": {
+              "kind": "refused",
+              "code": "mfa.challenge_factor_not_available",
+              "status": 400
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "sign_in_with_password",
+            "args": {
+              "email": "native-unavailable-enrol@example.test",
+              "password": "Conformance-Passw0rd!"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "credentials": true,
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "email": "native-unavailable-enrol@example.test",
+                  "password": "Conformance-Passw0rd!"
+                }
+              },
+              "response": {
+                "status": 200,
+                "body": {
+                  "data": {
+                    "requires_mfa_challenge": false,
+                    "expires_in": 0,
+                    "identity": {
+                      "id": "00000000-0000-4000-8000-000000000004",
+                      "email": "native-unavailable-enrol@example.test",
+                      "first_name": "Ada",
+                      "last_name": "Lovelace"
+                    },
+                    "requires_mfa_enrollment": true,
+                    "mfa_enrollment": {
+                      "enrollment_token": "mfa-enrollment-token-3",
+                      "available_factors": [
+                        "totp"
+                      ],
+                      "totp": {
+                        "otpauth_uri": "otpauth://totp/Direct%20Conformance%20Recording:native-unavailable-enrol%40example.test?secret=JBSWY3DPEHPK3PXP&period=30&digits=6&algorithm=SHA1&issuer=Direct%20Conformance%20Recording",
+                        "manual_entry_key": "JBSWY3DPEHPK3PXP"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "result": {
+              "status": "mfa_enrollment_required",
+              "enrollment_token": "mfa-enrollment-token-3",
+              "factors": [
+                "totp"
+              ],
+              "totp": {
+                "otpauth_uri": "otpauth://totp/Direct%20Conformance%20Recording:native-unavailable-enrol%40example.test?secret=JBSWY3DPEHPK3PXP&period=30&digits=6&algorithm=SHA1&issuer=Direct%20Conformance%20Recording",
+                "manual_entry_key": "JBSWY3DPEHPK3PXP"
+              },
+              "identity": {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "email": "native-unavailable-enrol@example.test",
+                "first_name": "Ada",
+                "last_name": "Lovelace"
+              }
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
+            }
+          }
+        },
+        {
+          "call": {
+            "name": "enroll_webauthn",
+            "args": {
+              "enrollment_token": "mfa-enrollment-token-3"
+            }
+          },
+          "exchanges": [
+            {
+              "request": {
+                "method": "POST",
+                "path": "/v1/identity/auth/login/mfa-enroll/webauthn/options",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "json": {
+                  "publishable_key": "pk_conformance_native",
+                  "enrollment_token": "mfa-enrollment-token-3"
+                }
+              },
+              "response": {
+                "status": 403,
+                "body": {
+                  "error": {
+                    "statusCode": 403,
+                    "code": "auth.native_passkeys_unavailable",
+                    "message": "Passkeys are not available to phone apps in this environment: it needs an active custom auth domain, or its own passkey domain confirmed to serve the files naming its apps.",
+                    "timestamp": {
+                      "served_time": 0
+                    },
+                    "path": "/v1/identity/auth/login/mfa-enroll/webauthn/options",
+                    "method": "POST",
+                    "correlation_id": "00000000-0000-4000-8000-000000000009"
+                  }
+                }
+              }
+            }
+          ],
+          "expect": {
+            "error": {
+              "kind": "refused",
+              "code": "auth.native_passkeys_unavailable",
+              "status": 403
+            },
+            "session": {
+              "status": "signed_out",
+              "identity": null,
+              "access_token": null,
+              "refresh_token": null
             }
           }
         }
