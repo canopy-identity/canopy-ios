@@ -129,16 +129,23 @@ enum HTTPReading {
     )
   }
 
-  /// What a refusal's `error.data` names that a caller acts on: the sign-up fields refused. A
-  /// `data` of another shape names nothing.
+  /// What a refusal's `error.data` names that a caller acts on: the sign-up fields refused, or
+  /// when an invitation's access ended. A `data` of another shape names nothing.
   static func details(of data: JSONValue?) -> RefusalDetails? {
-    guard let data, let encoded = try? JSONEncoder().encode(data),
-      let refusal = try? JSONDecoder().decode(SignupFieldsRefusalData.self, from: encoded)
-    else {
+    guard let data else {
       return nil
     }
 
-    return RefusalDetails(signupFields: refusal.fields)
+    let effectiveTo = data["effective_to"]?.stringValue
+    let fields = (try? JSONEncoder().encode(data)).flatMap {
+      try? JSONDecoder().decode(SignupFieldsRefusalData.self, from: $0)
+    }
+
+    guard fields != nil || effectiveTo != nil else {
+      return nil
+    }
+
+    return RefusalDetails(signupFields: fields?.fields ?? [], effectiveTo: effectiveTo)
   }
 
   /// A failed answer from the token or revocation endpoint: the OAuth shape (`error` a string)

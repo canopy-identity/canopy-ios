@@ -18,6 +18,8 @@ Add the package by its repository address, `https://github.com/canopy-identity/c
 
 // and in your target's dependencies:
 .product(name: "Canopy", package: "canopy-ios")
+// and, for the ready-made sign-in form:
+.product(name: "CanopyUI", package: "canopy-ios")
 ```
 
 In an Xcode project, add the same address with Xcode's Add Package Dependencies command and an exact version rule.
@@ -182,6 +184,47 @@ With the native key, Canopy runs each passkey call under the domain iOS trusts y
 **The session.** `getAccessToken()`, `refresh()`, `getSnapshot()`, `changes()`, `getAccessTokenClaims()`, the permission checks and `listOrganizations()` work as they do on `CanopyClient`. `getIdentity()` returns the person Canopy last named, and the snapshot carries it as `identity`.
 
 **The person's account.** Signed in, the client reads and changes the person's own account: `getProfile` and `updateProfile` (with the profile's `version`), `getSecurity`, `changePassword`, `setPassword`, `requestEmailChange` and `confirmEmailChange`, `listSessions` and the `revoke…Session…` calls, `listMfaFactors`, `startTotpEnrollment`, `verifyTotpEnrollment`, `removeMfaFactor` and `regenerateRecoveryCodes`, `addSecurityKey` and `addSignInPasskey`, the trusted devices, and `listLinkedAccounts`, `linkSocialAccount` and `unlinkSocialAccount`. A sensitive change can ask for a recent second factor: `stepUpWithTotp`, `stepUpWithRecoveryCode`, `stepUpWithPassword`, `stepUpWithEmailCode` or `stepUpWithPasskey` proves one, and the client sends the proof with the calls that ask for one until it expires.
+
+## Sign-in form
+
+`CanopyUI` is a second library in the package: the sign-in and sign-up form, drawn with the platform's own views in the Environment's look and wording, signing people in through a `CanopyDirectClient`. It covers what the hosted pages do in an app: signing in by password, emailed code, passkey, single sign-on or a social provider, signing up, verifying the address, resetting the password, a second factor and setting one up, recovery codes, the profile answers owed, and invitations. An app that draws its own form leaves the library out and compiles none of it.
+
+```swift
+import Canopy
+import CanopyUI
+
+struct SignInScreen: View {
+  let client: CanopyDirectClient
+
+  var body: some View {
+    CanopySignInView(client: client) { outcome in
+      if case .signedIn = outcome {
+        // Show the app.
+      }
+    }
+  }
+}
+```
+
+The form fills the space it is given, draws its own background and scrolls, so it can be pushed, shown full screen, presented as a sheet or placed in a layout. It never dismisses itself. In a UIKit app, `CanopySignInViewController` is the same form in a hosting controller:
+
+```swift
+let form = CanopySignInViewController(
+  client: client, options: CanopySignInOptions(showsCancel: true)
+) { [weak self] _ in
+  self?.dismiss(animated: true)
+}
+present(form, animated: true)
+```
+
+- **Where it opens.** `start` is `.signIn`, `.signUp`, or `.link(url)` for an email verification, password reset or invitation link the app was opened with. Changing it starts the form over there.
+- **Options.** `CanopySignInOptions` sets the `language` (else the device's first language the Environment offers, else its default), the `organization` to sign straight into, the `returnURL` for single sign-on and social sign-in, `showsCancel` to draw a Cancel control for a sheet, and `onScreenChange`, called with each `CanopySignInScreen` the form moves to.
+- **Appearance.** The form wears the Environment's branding. `CanopySignInAppearance` lays the app's own values over it: `colorScheme` to force the light or dark look, `accent`, `buttonText`, `background`, `surface` and `text` as `CanopyColorPair`s, `controlRadius` and `cardRadius`, `headingFontFamily` and `bodyFontFamily` (families the app bundles), and a `logo`.
+- **The outcome.** `onOutcome` is called on the main actor with `.signedIn(identity:mfaEnrollmentPending:)` once a session is open, `.cancelled` when the person presses Cancel, or `.failed(error)` when the form could not load its configuration, wording or look; it then shows a way to try again. Every other refusal stays inside the form. The session is the client's, kept as for any other sign-in.
+- **What it reads from the Environment.** `getConfig()` for the ways in, the sign-up fields, the languages and whether a CAPTCHA is required, which the form solves on the device before each request that needs one; `getText` for the wording, with right-to-left languages drawn mirrored; and `getTheme()` for the colors, fonts, corner radius and logo. Changing any of them in the Developer Console changes the form with no app release.
+- **Single sign-on and social sign-in.** These open the system browser sheet and need `returnURL`: one of the Environment's SSO return URLs, such as `com.example.app:/sso`. Without it the form leaves those buttons out, and a debug build stops on an assertion naming `CanopySignInOptions.returnURL`. Closing the sheet returns to the same screen.
+- **Passkeys.** The form offers a passkey button, and the person's passkeys above the keyboard of the email field, when the Environment signs in with passkeys, `nativePasskeysAvailable` is `true` and the device runs iOS 16 or later; the app needs the Associated Domains entry described under [Direct API](#direct-api). A second factor and setting one up take a security key on iOS 15 too.
+- **Under the card.** The support, terms and privacy links the branding sets (`supportURL`, `termsURL`, `privacyURL`) are drawn under the form as on the hosted pages, each opening in the browser or in Mail, followed by the attribution mark while `attribution` is `true`. The branding's notice and footer content (`noticeHtml`, `footerHtml`) alone are not drawn: put what they say in your own screen around the form.
 
 ## Permissions
 

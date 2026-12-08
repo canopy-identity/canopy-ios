@@ -30,7 +30,17 @@ struct SystemPasskeyAuthenticator: PasskeyAuthenticator {
   let presentationAnchor: (@MainActor @Sendable () -> ASPresentationAnchor)?
 
   func assert(_ request: PasskeyAssertionRequest) async throws -> PasskeyAssertion {
-    let result = try await PasskeyCeremony.run(anchor: presentationAnchor) {
+    try await assert(request, anchor: nil)
+  }
+
+  func register(_ request: PasskeyRegistrationRequest) async throws -> PasskeyRegistration {
+    try await register(request, anchor: nil)
+  }
+
+  func assert(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?) async throws
+    -> PasskeyAssertion
+  {
+    let result = try await PasskeyCeremony.run(anchor: anchor ?? presentationAnchor) {
       Self.requests(for: request)
     }
 
@@ -41,8 +51,10 @@ struct SystemPasskeyAuthenticator: PasskeyAuthenticator {
     return assertion
   }
 
-  func register(_ request: PasskeyRegistrationRequest) async throws -> PasskeyRegistration {
-    let result = try await PasskeyCeremony.run(anchor: presentationAnchor) {
+  func register(_ request: PasskeyRegistrationRequest, anchor: PresentationAnchor?) async throws
+    -> PasskeyRegistration
+  {
+    let result = try await PasskeyCeremony.run(anchor: anchor ?? presentationAnchor) {
       Self.requests(for: request)
     }
 
@@ -53,23 +65,45 @@ struct SystemPasskeyAuthenticator: PasskeyAuthenticator {
     return registration
   }
 
+  /// The passkeys saved for the relying party, offered by the keyboard of the focused username
+  /// field, through `performAutoFillAssistedRequests()`: iOS 16 and later only, and a passkey
+  /// only, as the system offers no security key there. Elsewhere it throws
+  /// `PasskeyRefusal.notSupported`.
+  func assertFromAutoFill(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?)
+    async throws -> PasskeyAssertion
+  {
+    #if os(iOS)
+      guard #available(iOS 16.0, *) else {
+        throw PasskeyRefusal.notSupported
+      }
+
+      let result = try await PasskeyCeremony.run(
+        anchor: anchor ?? presentationAnchor, autoFill: true
+      ) {
+        [Self.platformRequest(for: request)]
+      }
+
+      guard case .assertion(let assertion) = result else {
+        throw PasskeyRefusal.notSupported
+      }
+
+      return assertion
+    #else
+      throw PasskeyRefusal.notSupported
+    #endif
+  }
+
   // MARK: - Requests
 
   @MainActor
   private static func requests(for request: PasskeyAssertionRequest) -> [ASAuthorizationRequest] {
     let preference = ASAuthorizationPublicKeyCredentialUserVerificationPreference(
       rawValue: request.userVerification)
-    let platform = ASAuthorizationPlatformPublicKeyCredentialProvider(
-      relyingPartyIdentifier: request.relyingPartyID
-    ).createCredentialAssertionRequest(challenge: request.challenge)
+    let platform = platformRequest(for: request)
     let securityKey = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(
       relyingPartyIdentifier: request.relyingPartyID
     ).createCredentialAssertionRequest(challenge: request.challenge)
 
-    platform.userVerificationPreference = preference
-    platform.allowedCredentials = request.allowCredentials.map {
-      ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0.id)
-    }
     securityKey.userVerificationPreference = preference
     securityKey.allowedCredentials = request.allowCredentials.map {
       ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor(
@@ -77,6 +111,25 @@ struct SystemPasskeyAuthenticator: PasskeyAuthenticator {
     }
 
     return [platform, securityKey]
+  }
+
+  /// The passkey half of an assertion's requests.
+  @MainActor
+  private static func platformRequest(for request: PasskeyAssertionRequest)
+    -> ASAuthorizationPlatformPublicKeyCredentialAssertionRequest
+  {
+    let platform = ASAuthorizationPlatformPublicKeyCredentialProvider(
+      relyingPartyIdentifier: request.relyingPartyID
+    ).createCredentialAssertionRequest(challenge: request.challenge)
+
+    platform.userVerificationPreference =
+      ASAuthorizationPublicKeyCredentialUserVerificationPreference(
+        rawValue: request.userVerification)
+    platform.allowedCredentials = request.allowCredentials.map {
+      ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0.id)
+    }
+
+    return platform
   }
 
   @MainActor
@@ -162,8 +215,11 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
     self.anchor = anchor
   }
 
+  /// Run the ceremony over `anchor`'s window; with `autoFill`, offered from the keyboard of the
+  /// focused username field rather than as a prompt (iOS 16 and later).
   static func run(
-    anchor: (@MainActor @Sendable () -> ASPresentationAnchor)?,
+    anchor: PresentationAnchor?,
+    autoFill: Bool = false,
     requests: @MainActor @Sendable () -> [ASAuthorizationRequest]
   ) async throws -> CeremonyResult {
     try Task.checkCancellation()
@@ -172,7 +228,7 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
 
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
-        ceremony.start(requests(), continuation: continuation)
+        ceremony.start(requests(), autoFill: autoFill, continuation: continuation)
       }
     } onCancel: {
       Task { @MainActor in ceremony.cancel() }
@@ -180,7 +236,7 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
   }
 
   private func start(
-    _ requests: [ASAuthorizationRequest],
+    _ requests: [ASAuthorizationRequest], autoFill: Bool,
     continuation: CheckedContinuation<CeremonyResult, any Error>
   ) {
     let controller = ASAuthorizationController(authorizationRequests: requests)
@@ -189,6 +245,15 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
     self.controller = controller
     controller.delegate = self
     controller.presentationContextProvider = self
+
+    #if os(iOS)
+      if autoFill, #available(iOS 16.0, *) {
+        controller.performAutoFillAssistedRequests()
+
+        return
+      }
+    #endif
+
     controller.performRequests()
   }
 

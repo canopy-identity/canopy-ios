@@ -82,3 +82,13 @@ jobs:
             -scheme Canopy \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
+
+      # The sign-in form's UIKit code (the view controller, the share sheet,
+      # opening the authenticator app) compiles only for iOS, so the second
+      # library is built for it too.
+      - name: Build the sign-in form for the iOS Simulator
+        run: |
+          xcodebuild build \
+            -scheme CanopyUI \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO

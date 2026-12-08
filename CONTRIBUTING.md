@@ -11,12 +11,13 @@ swift test
 swift build --package-path Tools
 swift run --package-path Tools generate --check
 xcodebuild build -scheme Canopy -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+xcodebuild build -scheme CanopyUI -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
 ```
 
 `swift format` ships with the toolchain; `swift format format --in-place --recursive Sources Tests Tools Package.swift`
 fixes what the lint reports. The configuration is `.swift-format`.
 
-The last command builds for iOS and needs the iOS Simulator platform installed
+The last two commands build for iOS and need the iOS Simulator platform installed
 in Xcode (Settings > Components). Without it, the same compile can be done with:
 
 ```bash
@@ -26,6 +27,47 @@ swift build --triple arm64-apple-ios15.0-simulator --sdk "$(xcrun --sdk iphonesi
 CI adds one guard the commands above do not: it fails if `Package.swift` ever
 declares a dependency. The SDK must have none; anything it depends on is
 resolved into every app that installs it.
+
+## The sign-in form
+
+The package has two products. `Canopy` is the client; `CanopyUI`
+(`Sources/CanopyUI`) is the sign-in form drawn with the platform's own views,
+a target of its own so an app that draws its own form compiles none of it. It
+depends on `Canopy` only, and reaches what `Canopy` keeps from apps through
+`package` access, never `public`.
+
+The form is built in three layers, each tested on its own with no simulator:
+
+- **The model** (`Form/SignInModel*.swift`, `Form/SignInFlow.swift`) holds the
+  screen and runs each action, through `SignInCalls`, the client calls the
+  form makes. The model tests (`SignInModelTests`, `SignInHandOffsTests` and
+  the invitation ones) stand `StubCalls` in front of it. The system's sheets
+  and prompts are behind the same protocol, so a test answers for them; what
+  the sheet itself shows can only be seen on a device or simulator.
+- **The describers** (`Form/*Screen.swift`) turn a state into `ScreenContent`,
+  the blocks a screen draws. The state tests (`SignInScreensTests`,
+  `SignInFactorScreensTests`, `SignInInvitationScreensTests`) build one state
+  at a time from the recorded configuration, with stand-in words, and read
+  the blocks.
+- **The views** (`Views/`) draw the blocks. `FormViewsTests` checks every
+  block kind is drawn and that the layout constants match the web
+  stylesheet; every layout number a view uses is a constant in
+  `ResolvedTheme+Stylesheet.swift` naming the CSS rule it mirrors.
+
+**The form replay.** `FormReplayTests` plays the Direct API conformance cases
+through the form, as a person would: each case whose calls are all ones the
+form makes is driven through the model, over a real `CanopyDirectClient` and
+the case's recorded exchanges, and every call the form sends must be the
+case's. A case the form plays differently is listed in `notPlayable` with
+why; a new case is either played or listed there.
+
+**The catalog.** `Previews/FormCatalog.swift` lists every state the state tests
+draw, by name (`<group>/<state>`), built with the same describers, and
+`FormCatalogView` shows them on a device with switches for dark, right to
+left, a branded look and the card. A state test that draws a state the
+catalog does not list fails (`Support/CatalogCoverage.swift`), so a new state
+is added to the catalog in the same change. The catalog is compiled in debug
+builds only.
 
 ## Branches
 

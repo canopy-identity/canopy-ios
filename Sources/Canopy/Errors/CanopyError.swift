@@ -95,10 +95,20 @@ public struct RefusalDetails: Sendable, Equatable {
   /// The sign-up fields refused, in the order Canopy named them: each one's `key`, why it was
   /// refused (`code`), the limit it broke where there is one, and a `message` for logs.
   public let signupFields: [SignupFieldProblem]
+  /// When the access an invitation offered ended, as the API sent it, for an invitation refused
+  /// because its window ended. Read by the sign-in form, which says the day.
+  package let effectiveTo: String?
 
   /// Details naming `signupFields`.
   public init(signupFields: [SignupFieldProblem]) {
     self.signupFields = signupFields
+    effectiveTo = nil
+  }
+
+  /// Details naming `signupFields` and when an invitation's access ended.
+  package init(signupFields: [SignupFieldProblem], effectiveTo: String?) {
+    self.signupFields = signupFields
+    self.effectiveTo = effectiveTo
   }
 }
 

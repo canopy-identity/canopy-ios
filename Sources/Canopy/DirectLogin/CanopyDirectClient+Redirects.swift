@@ -64,11 +64,26 @@ extension CanopyDirectClient {
     organization: String? = nil,
     language: String? = nil
   ) async throws -> DirectSignInResult {
+    try await signInWithSso(
+      connectionID: connectionID, type: type, returnURL: returnURL, organization: organization,
+      language: language, anchor: nil)
+  }
+
+  /// `signInWithSso`, the sheet presented over `anchor`'s window, or the client's when `nil`.
+  package func signInWithSso(
+    connectionID: String,
+    type: SsoType,
+    returnURL: URL,
+    organization: String?,
+    language: String?,
+    anchor: PresentationAnchor?
+  ) async throws -> DirectSignInResult {
     let url = try await ssoSignInURL(
       connectionID: connectionID, type: type, returnURL: returnURL, organization: organization,
       language: language)
 
-    return try await start(url: authenticator.authenticate(at: url, callback: returnURL))
+    return try await start(
+      url: authenticator.authenticate(at: url, callback: returnURL, anchor: anchor))
   }
 
   /// Sign in with a social provider in the browser sheet: open `socialSignInURL`, then finish
@@ -79,10 +94,24 @@ extension CanopyDirectClient {
     organization: String? = nil,
     language: String? = nil
   ) async throws -> DirectSignInResult {
+    try await signInWithSocial(
+      provider: provider, returnURL: returnURL, organization: organization, language: language,
+      anchor: nil)
+  }
+
+  /// `signInWithSocial`, the sheet presented over `anchor`'s window, or the client's when `nil`.
+  package func signInWithSocial(
+    provider: String,
+    returnURL: URL,
+    organization: String?,
+    language: String?,
+    anchor: PresentationAnchor?
+  ) async throws -> DirectSignInResult {
     let url = try await socialSignInURL(
       provider: provider, returnURL: returnURL, organization: organization, language: language)
 
-    return try await start(url: authenticator.authenticate(at: url, callback: returnURL))
+    return try await start(
+      url: authenticator.authenticate(at: url, callback: returnURL, anchor: anchor))
   }
 
   // MARK: - Linking a social account

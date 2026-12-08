@@ -197,6 +197,12 @@ public final class CanopyDirectClient: Sendable {
     }
   }
 
+  /// Wait for a session restore already in flight to settle, so a read that depends on who is
+  /// signed in sees its outcome. Starts no restore of its own.
+  package func restoreSettled() async {
+    await session.refreshSettled()
+  }
+
   private func restore() async throws -> DirectSignInResult {
     guard let identity = try await session.resume() else {
       return .signedOut
@@ -453,6 +459,15 @@ public final class CanopyDirectClient: Sendable {
   public func verifyMfaWebAuthn(challengeToken: String, rememberDevice: Bool? = nil)
     async throws -> SignInStep
   {
+    try await verifyMfaWebAuthn(
+      challengeToken: challengeToken, rememberDevice: rememberDevice, anchor: nil)
+  }
+
+  /// `verifyMfaWebAuthn`, the prompt presented over `anchor`'s window, or the client's when
+  /// `nil`.
+  package func verifyMfaWebAuthn(
+    challengeToken: String, rememberDevice: Bool?, anchor: PresentationAnchor?
+  ) async throws -> SignInStep {
     let request = try api.request(
       "POST", "mfa/challenge/webauthn/options",
       body: MfaChallengeWebAuthnOptions(challengeToken: challengeToken))
@@ -467,7 +482,8 @@ public final class CanopyDirectClient: Sendable {
         userVerification: options.userVerification.rawValue,
         extensions: options.extensions,
         from: request.url
-      )
+      ),
+      anchor: anchor
     )
 
     return try await signIn(
@@ -514,6 +530,13 @@ public final class CanopyDirectClient: Sendable {
   public func enrollWebAuthn(enrollmentToken: String, label: String? = nil) async throws
     -> SignInStep
   {
+    try await enrollWebAuthn(enrollmentToken: enrollmentToken, label: label, anchor: nil)
+  }
+
+  /// `enrollWebAuthn`, the prompt presented over `anchor`'s window, or the client's when `nil`.
+  package func enrollWebAuthn(
+    enrollmentToken: String, label: String?, anchor: PresentationAnchor?
+  ) async throws -> SignInStep {
     let options = try await api.post(
       "login/mfa-enroll/webauthn/options",
       IdentityLoginMfaEnrollWebAuthnOptions(
@@ -522,7 +545,8 @@ public final class CanopyDirectClient: Sendable {
     )
     let registration = try await register(
       PasskeyCodec.registrationRequest(
-        options.options, from: configuration.url("login/mfa-enroll/webauthn/options")))
+        options.options, from: configuration.url("login/mfa-enroll/webauthn/options")),
+      anchor: anchor)
 
     return try await signIn(
       "login/mfa-enroll/webauthn/verify",
@@ -543,14 +567,39 @@ public final class CanopyDirectClient: Sendable {
   /// or holding no passkey for the domain, throws `passkey_cancelled`; a device that cannot run
   /// it throws `passkey_failed`.
   public func signInWithPasskey(organization: String? = nil) async throws -> SignInStep {
+    try await signInWithPasskey(organization: organization, anchor: nil)
+  }
+
+  /// `signInWithPasskey`, the prompt presented over `anchor`'s window, or the client's when
+  /// `nil`.
+  package func signInWithPasskey(organization: String?, anchor: PresentationAnchor?)
+    async throws -> SignInStep
+  {
+    try await signInWithPasskey(organization: organization, anchor: anchor, autoFill: false)
+  }
+
+  /// Sign in with a passkey picked from the keyboard of the focused email field, as
+  /// `signInWithPasskey` does from its prompt: the options are asked for, then the system
+  /// offers the saved passkeys above the keyboard until one is picked or the task is cancelled
+  /// (`CancellationError`). iOS 16 and later; elsewhere `passkey_failed`, sending only the
+  /// options request.
+  package func signInWithPasskeyFromAutoFill(organization: String?, anchor: PresentationAnchor?)
+    async throws -> SignInStep
+  {
+    try await signInWithPasskey(organization: organization, anchor: anchor, autoFill: true)
+  }
+
+  private func signInWithPasskey(
+    organization: String?, anchor: PresentationAnchor?, autoFill: Bool
+  ) async throws -> SignInStep {
     let options = try await api.post(
       "login/passkey/options",
       IdentityPasskeyOptions(publishableKey: configuration.publishableKey),
       answer: IdentityPasskeyOptionsResponse.self
     )
-    let assertion = try await assert(
-      PasskeyCodec.assertionRequest(
-        options.options, from: configuration.url("login/passkey/options")))
+    let request = try PasskeyCodec.assertionRequest(
+      options.options, from: configuration.url("login/passkey/options"))
+    let assertion = try await assert(request, anchor: anchor, autoFill: autoFill)
 
     return try await signIn(
       "login/passkey/verify",
@@ -565,19 +614,27 @@ public final class CanopyDirectClient: Sendable {
     )
   }
 
-  /// Run an assertion on the device's authenticator; a refusal fails the call.
-  func assert(_ request: PasskeyAssertionRequest) async throws -> PasskeyAssertion {
+  /// Run an assertion on the device's authenticator, over `anchor`'s window when one is given,
+  /// from the keyboard with `autoFill`; a refusal fails the call.
+  func assert(
+    _ request: PasskeyAssertionRequest, anchor: PresentationAnchor? = nil, autoFill: Bool = false
+  ) async throws -> PasskeyAssertion {
     do {
-      return try await passkeys.assert(request)
+      return autoFill
+        ? try await passkeys.assertFromAutoFill(request, anchor: anchor)
+        : try await passkeys.assert(request, anchor: anchor)
     } catch let refusal as PasskeyRefusal {
       throw refusal.error
     }
   }
 
-  /// Run a registration on the device's authenticator; a refusal fails the call.
-  func register(_ request: PasskeyRegistrationRequest) async throws -> PasskeyRegistration {
+  /// Run a registration on the device's authenticator, over `anchor`'s window when one is
+  /// given; a refusal fails the call.
+  func register(_ request: PasskeyRegistrationRequest, anchor: PresentationAnchor? = nil)
+    async throws -> PasskeyRegistration
+  {
     do {
-      return try await passkeys.register(request)
+      return try await passkeys.register(request, anchor: anchor)
     } catch let refusal as PasskeyRefusal {
       throw refusal.error
     }

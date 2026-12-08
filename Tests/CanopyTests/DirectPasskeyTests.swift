@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import Testing
 
@@ -239,6 +240,81 @@ struct DirectPasskeyTests {
   ])
 }
 
+extension DirectPasskeyTests {
+  /// The answers to a passkey sign-in: its options, then the session.
+  private static func scriptPasskeySignIn(_ world: World) async {
+    await world.transport.script(
+      path("login/passkey/options"),
+      Fixture.json(
+        200,
+        .object([
+          "data": .object([
+            "passkey_token": .string("passkey-1"),
+            "options": .object([
+              "rpId": .string("app.example.test"),
+              "challenge": .string("AAEC"),
+              "allowCredentials": .array([]),
+              "timeout": .number(300_000),
+              "userVerification": .string("required"),
+            ]),
+          ])
+        ])))
+    await world.transport.script(
+      path("login/passkey/verify"),
+      Fixture.json(
+        200,
+        .object([
+          "data": .object([
+            "requires_mfa_challenge": .bool(false),
+            "expires_in": .number(900),
+            "identity": .object([
+              "id": .string("person-1"), "email": .string("ada@example.test"),
+              "first_name": .string("Ada"), "last_name": .string("Lovelace"),
+            ]),
+            "access_token": .string(Fixture.accessToken("a1")),
+            "token_type": .string("Bearer"),
+            "refresh_token": .string("refresh-1"),
+          ])
+        ])))
+  }
+
+  @Test("a passkey picked from the keyboard signs in through the AutoFill request")
+  func signsInFromAutoFill() async throws {
+    let world = World()
+
+    await Self.scriptPasskeySignIn(world)
+
+    let step = try await world.client.signInWithPasskeyFromAutoFill(
+      organization: nil, anchor: nil)
+    let verify = try #require(
+      await world.transport.requests(to: Self.path("login/passkey/verify")).first)
+
+    guard case .signedIn(let identity, _, _, _) = step else {
+      Issue.record("expected a sign-in, got \(step)")
+
+      return
+    }
+
+    #expect(identity.email == "ada@example.test")
+    #expect(await world.passkeys.autoFills.map(\.challenge) == [Data([0, 1, 2])])
+    #expect(await world.passkeys.assertions.isEmpty)
+    #expect(Self.body(verify)?["passkey_token"] == .string("passkey-1"))
+  }
+
+  @Test("the window a call names is the one its prompt is presented over")
+  func anchorReachesPrompt() async throws {
+    let world = World()
+    let anchor: PresentationAnchor = { ASPresentationAnchor() }
+
+    await Self.scriptPasskeySignIn(world)
+    _ = try await world.client.signInWithPasskey(organization: nil, anchor: anchor)
+    await Self.scriptPasskeySignIn(world)
+    _ = try await world.client.signInWithPasskey()
+
+    #expect(await world.passkeys.anchored == [true, false])
+  }
+}
+
 /// A client signed in over the stand-ins.
 private struct World {
   let transport = ScriptedTransport()
@@ -308,6 +384,10 @@ private struct World {
 private actor RecordingPasskeys: PasskeyAuthenticator {
   private(set) var assertions: [PasskeyAssertionRequest] = []
   private(set) var registrations: [PasskeyRegistrationRequest] = []
+  /// The assertions asked for from the keyboard's AutoFill.
+  private(set) var autoFills: [PasskeyAssertionRequest] = []
+  /// Whether each assertion asked for named a window.
+  private(set) var anchored: [Bool] = []
   private var refusal: PasskeyRefusal?
 
   func refuse(_ refusal: PasskeyRefusal) {
@@ -317,6 +397,10 @@ private actor RecordingPasskeys: PasskeyAuthenticator {
   func assert(_ request: PasskeyAssertionRequest) async throws -> PasskeyAssertion {
     assertions.append(request)
 
+    return try answer()
+  }
+
+  private func answer() throws -> PasskeyAssertion {
     if let refusal {
       throw refusal
     }
@@ -329,6 +413,22 @@ private actor RecordingPasskeys: PasskeyAuthenticator {
       userHandle: Data("person-1".utf8),
       attachment: "platform"
     )
+  }
+
+  func assert(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?) async throws
+    -> PasskeyAssertion
+  {
+    anchored.append(anchor != nil)
+
+    return try await assert(request)
+  }
+
+  func assertFromAutoFill(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?)
+    async throws -> PasskeyAssertion
+  {
+    autoFills.append(request)
+
+    return try answer()
   }
 
   func register(_ request: PasskeyRegistrationRequest) async throws -> PasskeyRegistration {

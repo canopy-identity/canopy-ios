@@ -12,6 +12,43 @@ protocol PasskeyAuthenticator: Sendable {
 
   /// Create a key (`navigator.credentials.create`).
   func register(_ request: PasskeyRegistrationRequest) async throws -> PasskeyRegistration
+
+  /// `assert(_:)`, the prompt presented over `anchor`'s window when one is given.
+  func assert(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?) async throws
+    -> PasskeyAssertion
+
+  /// `register(_:)`, the prompt presented over `anchor`'s window when one is given.
+  func register(_ request: PasskeyRegistrationRequest, anchor: PresentationAnchor?) async throws
+    -> PasskeyRegistration
+
+  /// Offer the person's passkeys from the keyboard of a focused field that takes a username
+  /// (`navigator.credentials.get` with `mediation: "conditional"`): waits until one is picked,
+  /// and ends with `CancellationError` when the task is cancelled. Throws
+  /// `PasskeyRefusal.notSupported` where the platform cannot offer them so.
+  func assertFromAutoFill(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?)
+    async throws -> PasskeyAssertion
+}
+
+extension PasskeyAuthenticator {
+  /// An authenticator that is not presented over a window (a test's) ignores the anchor.
+  func assert(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?) async throws
+    -> PasskeyAssertion
+  {
+    try await assert(request)
+  }
+
+  func register(_ request: PasskeyRegistrationRequest, anchor: PresentationAnchor?) async throws
+    -> PasskeyRegistration
+  {
+    try await register(request)
+  }
+
+  /// An authenticator that offers nothing from the keyboard.
+  func assertFromAutoFill(_ request: PasskeyAssertionRequest, anchor: PresentationAnchor?)
+    async throws -> PasskeyAssertion
+  {
+    throw PasskeyRefusal.notSupported
+  }
 }
 
 /// How the platform's authenticator refused a ceremony.

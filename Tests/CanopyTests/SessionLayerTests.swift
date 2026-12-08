@@ -95,11 +95,56 @@ struct SessionLayerTests {
   }
 }
 
+extension SessionLayerTests {
+  @Test("waiting for a restore in flight sees its outcome and starts none of its own")
+  func restoreSettled() async throws {
+    let first = Harness(.direct)
+
+    try await first.signIn(refresh: "refresh-1")
+
+    let second = Harness(.direct, store: first.store)
+    let client = try #require(second.direct)
+
+    // Nothing in flight: nothing is waited for and nothing is sent.
+    await client.restoreSettled()
+    #expect(await second.transport.requests(to: second.refreshPath).isEmpty)
+
+    await second.transport.script(
+      second.refreshPath, second.tokens(access: "access-2", refresh: "refresh-2"))
+    await second.transport.pause(second.refreshPath)
+
+    let starting = Task { try await client.start() }
+
+    while await !second.transport.isWaiting(second.refreshPath) {
+      await Task.yield()
+    }
+
+    #expect(await client.getSnapshot().status == .loading)
+
+    let settled = Task {
+      await client.restoreSettled()
+
+      return await client.getSnapshot().status
+    }
+
+    // Let the waiter reach the refresh before it is answered.
+    for _ in 0..<100 {
+      await Task.yield()
+    }
+
+    await second.transport.resume(second.refreshPath)
+
+    #expect(await settled.value == .signedIn)
+    _ = try await starting.value
+    #expect(await second.transport.requests(to: second.refreshPath).count == 1)
+  }
+}
+
 /// One client over the stand-ins, with what its kind calls its endpoints.
 private struct Harness: Sendable {
   let kind: SessionLayerTests.Kind
   let transport = ScriptedTransport()
-  let store = SharedTokenStore()
+  let store: SharedTokenStore
   let clock = Locked(Fixture.start)
   let ended = Locked<[CanopyError]>([])
   let hosted: TestClient?
@@ -108,11 +153,12 @@ private struct Harness: Sendable {
 
   static let baseURL = "https://auth.example.test"
 
-  init(_ kind: SessionLayerTests.Kind) {
+  init(_ kind: SessionLayerTests.Kind, store: SharedTokenStore = SharedTokenStore()) {
     let clock = clock
     let ended = ended
 
     self.kind = kind
+    self.store = store
 
     switch kind {
     case .hosted:

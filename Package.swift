@@ -15,13 +15,17 @@ let package = Package(
     .macOS(.v12),
   ],
   products: [
-    .library(name: "Canopy", targets: ["Canopy"])
+    .library(name: "Canopy", targets: ["Canopy"]),
+    // The sign-in form drawn with the platform's own views. A target of its own, so an app that
+    // draws its own form with `CanopyDirectClient` compiles none of it.
+    .library(name: "CanopyUI", targets: ["CanopyUI"]),
   ],
   targets: [
     .target(name: "Canopy"),
+    .target(name: "CanopyUI", dependencies: ["Canopy"]),
     .testTarget(
       name: "CanopyTests",
-      dependencies: ["Canopy"],
+      dependencies: ["Canopy", "CanopyUI"],
       resources: [
         .copy("Resources/session-conformance.json"),
         .copy("Resources/direct-conformance.json"),

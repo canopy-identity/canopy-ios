@@ -11,6 +11,22 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ### Added
 
+- `CanopyUI`, a second library in the package: the sign-in and sign-up form
+  drawn with the platform's own views in the Environment's look and wording,
+  over a `CanopyDirectClient`. `CanopySignInView` in SwiftUI and
+  `CanopySignInViewController` in UIKit cover signing in by password, emailed
+  code, passkey (and from the email field's keyboard on iOS 16), single
+  sign-on and social providers in the browser sheet, signing up, verifying the
+  address, resetting the password, second factors and setting one up,
+  recovery codes, profile answers and invitations, and solve the CAPTCHA on
+  the device. `CanopySignInOptions` sets the language, the organization, the
+  `returnURL` single sign-on and social sign-in need, and a Cancel control;
+  `CanopySignInAppearance` lays the app's colors, corner radius, fonts and
+  logo over the Environment's look; `onOutcome` reports `.signedIn`,
+  `.cancelled` or `.failed`. The branding's support, terms and privacy links
+  and the attribution mark are drawn under the form; only its notice and
+  footer content are not. An app that draws its own form leaves the library
+  out and compiles none of it.
 - `CanopyDirectClient`, for an app that draws its own sign-in form and signs
   people in through Canopy's Direct API with a publishable key marked native.
   It signs in with a password, an emailed code, single sign-on, a social

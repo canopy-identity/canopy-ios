@@ -447,6 +447,13 @@ actor Session {
     try await task.value
   }
 
+  /// Wait for a refresh already in flight to settle, whatever it answers. Starts none.
+  func refreshSettled() async {
+    if let refreshing {
+      _ = try? await refreshing.value
+    }
+  }
+
   private func performRefresh() async throws {
     let current = held
     let refreshToken: String
