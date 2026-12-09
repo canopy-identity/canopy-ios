@@ -8,6 +8,8 @@
       let config: Data
       let text: Data
       let theme: Data
+      /// The account form's words.
+      let accountText: Data
     }
 
     /// The recorded reads, from the conformance bundle beside the tests.
@@ -46,7 +48,8 @@
       return Recorded(
         config: try answer("get_config", "config-reads"),
         text: try answer("get_text", "config-reads"),
-        theme: try answer("get_theme", "config-theme-reads"))
+        theme: try answer("get_theme", "config-theme-reads"),
+        accountText: try answer("get_text", "config-reads-account"))
     }
   }
 #endif

@@ -18,7 +18,11 @@ struct SignInFlowTests {
     _ change: (inout [String: Any]) -> Void = { _ in }
   ) throws -> SignInFlow {
     SignInFlow(
-      config: try FormFixtures.config(change), words: Words(try FormFixtures.text()),
+      config: try FormFixtures.config {
+        // An Environment that runs passkeys for this app, unless the test says otherwise.
+        $0["native_passkeys_available"] = true
+        change(&$0)
+      }, words: Words(try FormFixtures.text()),
       platform: platform, hasReturnURL: returnURL)
   }
 

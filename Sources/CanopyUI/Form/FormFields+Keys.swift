@@ -1,6 +1,6 @@
 import Foundation
 
-extension SignInFields {
+extension FormFields {
   /// What a ticked sign-up checkbox holds.
   static let ticked = "true"
 
@@ -11,6 +11,8 @@ extension SignInFields {
       switch key {
       case .email:
         return email
+      case .currentPassword:
+        return currentPassword
       case .password:
         return password
       case .confirmPassword:
@@ -25,7 +27,7 @@ extension SignInFields {
         return factorLabel
       case .profile(let name):
         return profile[name] ?? ""
-      case .acknowledgement, .rememberDevice:
+      case .acknowledgement, .rememberDevice, .includeThisDevice:
         return ""
       }
     }
@@ -33,6 +35,8 @@ extension SignInFields {
       switch key {
       case .email:
         email = newValue
+      case .currentPassword:
+        currentPassword = newValue
       case .password:
         password = newValue
       case .confirmPassword:
@@ -47,7 +51,7 @@ extension SignInFields {
         factorLabel = newValue
       case .profile(let name):
         profile[name] = newValue
-      case .acknowledgement, .rememberDevice:
+      case .acknowledgement, .rememberDevice, .includeThisDevice:
         break
       }
     }
@@ -62,6 +66,8 @@ extension SignInFields {
         return acknowledged
       case .rememberDevice:
         return rememberDevice
+      case .includeThisDevice:
+        return includeThisDevice
       case .profile(let name):
         return profile[name] == Self.ticked
       default:
@@ -74,6 +80,8 @@ extension SignInFields {
         acknowledged = newValue
       case .rememberDevice:
         rememberDevice = newValue
+      case .includeThisDevice:
+        includeThisDevice = newValue
       case .profile(let name):
         profile[name] = newValue ? Self.ticked : ""
       default:

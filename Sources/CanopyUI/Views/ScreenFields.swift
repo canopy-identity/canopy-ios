@@ -33,6 +33,14 @@ enum ScreenFields {
         if let action = mainAction(group.blocks) {
           return action
         }
+      case .section(let section):
+        if let action = mainAction(section.blocks) {
+          return action
+        }
+      case .saveBar(let bar):
+        if let save = bar.save {
+          return save.action
+        }
       default:
         continue
       }
@@ -57,6 +65,8 @@ enum ScreenFields {
         return typedFields(disclosure.blocks, main: mainAction(disclosure.blocks) ?? main)
       case .group(let group):
         return typedFields(group.blocks, main: main)
+      case .section(let section):
+        return typedFields(section.blocks, main: main)
       default:
         return []
       }
@@ -65,6 +75,10 @@ enum ScreenFields {
 
   /// Whether a sign-up field is typed into on one line, where Return moves on.
   private static func typed(_ field: SignupFieldBlock) -> Bool {
+    guard !field.readOnly else {
+      return false
+    }
+
     switch field.control {
     case .text, .number:
       return true

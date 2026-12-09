@@ -25,8 +25,8 @@
     }
   }
 
-  /// Every state the screen tests draw, listed by screen, then the loading and failed-load
-  /// states; tapping one shows it full screen, drawn by the real views, where typing works but
+  /// Every state the screen tests draw, listed by screen, the account form's after the sign-in
+  /// form's, then the loading and failed-load states; tapping one shows it full screen, drawn by the real views, where typing works but
   /// nothing is sent. `-catalogState <group>/<state>` opens on that state.
   struct FormCatalogView: View {
     private let catalog: Result<FormCatalog, any Error>
@@ -39,12 +39,17 @@
     /// A catalog over the recorded configuration, wording and look (each as the API answers it),
     /// with, where given, a right-to-left wording and a branded look to switch to. Without a
     /// right-to-left wording, the switch draws the recorded words right to left.
+    /// `accountText` is the account form's words, as `get_text` answers a read naming it.
     init(
-      config: Data, text: Data, theme: Data, rightToLeftText: Data? = nil, brandTheme: Data? = nil
+      config: Data, text: Data, theme: Data, accountText: Data? = nil,
+      rightToLeftText: Data? = nil, brandTheme: Data? = nil
     ) {
-      catalog = Result { try FormCatalog(config: config, text: text, theme: theme) }
+      catalog = Result {
+        try FormCatalog(config: config, text: text, theme: theme, accountText: accountText)
+      }
       rightToLeft = try? FormCatalog(
-        config: config, text: rightToLeftText ?? FormCatalogView.rightToLeft(text), theme: theme)
+        config: config, text: rightToLeftText ?? FormCatalogView.rightToLeft(text), theme: theme,
+        accountText: accountText)
       self.brandTheme = brandTheme.flatMap {
         try? JSONDecoder().decode(DirectAuthTheme.self, from: $0)
       }
@@ -72,6 +77,14 @@
         NavigationView {
           List {
             ForEach(catalog.groups) { group in
+              Section(group.id) {
+                ForEach(group.entries) { entry in
+                  pick(entry.id, entry.name)
+                }
+              }
+            }
+
+            ForEach(catalog.accountGroups) { group in
               Section(group.id) {
                 ForEach(group.entries) { entry in
                   pick(entry.id, entry.name)
@@ -118,6 +131,13 @@
         ) {
           CatalogScreen(entry: entry, theme: theme, look: look)
         }
+      } else if let entry = words.accountEntry(id) ?? catalog.accountEntry(id) {
+        CatalogFrame(
+          id: id, text: entry.words.text, theme: theme, look: $look, hasBrand: brandTheme != nil,
+          close: closeState
+        ) {
+          CatalogAccountScreen(entry: entry, theme: theme, look: look)
+        }
       } else if let load = (words.loads + catalog.loads).first(where: { $0.id == id }) {
         CatalogFrame(
           id: id, text: words.text, theme: theme, look: $look, hasBrand: brandTheme != nil,
@@ -125,7 +145,7 @@
         ) {
           FormStatusView(
             status: load.status, theme: load.themed ? theme : nil,
-            appearance: CanopySignInAppearance(colorScheme: look.dark ? .dark : .light),
+            appearance: CanopyFormAppearance(colorScheme: look.dark ? .dark : .light),
             perform: { _ in })
         }
       } else {
@@ -168,7 +188,7 @@
     let theme: DirectAuthTheme
     let look: CatalogLook
 
-    @State private var fields: SignInFields
+    @State private var fields: FormFields
 
     init(entry: FormCatalog.Entry, theme: DirectAuthTheme, look: CatalogLook) {
       self.entry = entry
@@ -180,7 +200,30 @@
     var body: some View {
       ScreenView(
         content: entry.content(fields), theme: theme,
-        appearance: CanopySignInAppearance(colorScheme: look.dark ? .dark : .light),
+        appearance: CanopyFormAppearance(colorScheme: look.dark ? .dark : .light),
+        fields: $fields, perform: { _ in })
+    }
+  }
+
+  /// One screen of the account form, where typing works but nothing is sent.
+  struct CatalogAccountScreen: View {
+    let entry: FormCatalog.AccountEntry
+    let theme: DirectAuthTheme
+    let look: CatalogLook
+
+    @State private var fields: FormFields
+
+    init(entry: FormCatalog.AccountEntry, theme: DirectAuthTheme, look: CatalogLook) {
+      self.entry = entry
+      self.theme = theme
+      self.look = look
+      _fields = State(initialValue: entry.fields)
+    }
+
+    var body: some View {
+      ScreenView(
+        content: entry.content(fields), theme: theme,
+        appearance: CanopyFormAppearance(colorScheme: look.dark ? .dark : .light),
         fields: $fields, perform: { _ in })
     }
   }

@@ -8,12 +8,23 @@ struct Activity: Equatable, Sendable {
   var solvingCaptcha = false
 }
 
+/// What every form's describers share: the words, the request out, and what a busy button says
+/// beyond a spinner. The sign-in form's `Screens` and the account form's `AccountScreens` build
+/// their fields, buttons and links with the same pieces.
+protocol Describing: Sendable {
+  var words: Words { get }
+  /// The request out, if any.
+  var activity: Activity? { get }
+  /// What the button for `action` says while it is busy, when it says more than a spinner.
+  func busyLabel(_ action: FormAction) -> String?
+}
+
 /// The describers: one pure function per screen, from the state, the configuration, the words,
 /// what has been typed and what the device and the app allow, to the `ScreenContent` the views
 /// draw. Each mirrors the web form's function of the same name.
-struct Screens: Sendable {
+struct Screens: Describing {
   let flow: SignInFlow
-  let fields: SignInFields
+  let fields: FormFields
   /// The request out, if any.
   let activity: Activity?
   /// The app asked for a Cancel control.
@@ -24,7 +35,7 @@ struct Screens: Sendable {
   let now: Date
 
   init(
-    flow: SignInFlow, fields: SignInFields, activity: Activity? = nil, showsCancel: Bool = false,
+    flow: SignInFlow, fields: FormFields, activity: Activity? = nil, showsCancel: Bool = false,
     signedInEmail: String? = nil, now: Date = Date()
   ) {
     self.flow = flow
@@ -84,8 +95,28 @@ struct Screens: Sendable {
     showsCancel ? link(label, .cancel) : nil
   }
 
-  // MARK: - Shared pieces
+  /// What a busy button says: the CAPTCHA being solved, or the address being checked.
+  func busyLabel(_ action: FormAction) -> String? {
+    if activity?.solvingCaptcha == true {
+      return t(.captchaVerifying)
+    }
 
+    switch action {
+    case .continueWithSso:
+      return t(.loginCheckingEmail)
+    case .verifyMfaWebAuthn:
+      return t(.mfaChallengeWebauthnWaiting)
+    case .enrollWebAuthn:
+      return t(.mfaEnrollWebauthnWaiting)
+    default:
+      return nil
+    }
+  }
+}
+
+// MARK: - Shared pieces
+
+extension Describing {
   func t(_ key: WordingKey, _ vars: WordVars = [:]) -> String {
     words.get(key, vars)
   }
@@ -152,24 +183,6 @@ struct Screens: Sendable {
       disabled: activity != nil,
       accessibilityLabel: label
     )
-  }
-
-  /// What a busy button says: the CAPTCHA being solved, or the address being checked.
-  private func busyLabel(_ action: FormAction) -> String? {
-    if activity?.solvingCaptcha == true {
-      return t(.captchaVerifying)
-    }
-
-    switch action {
-    case .continueWithSso:
-      return t(.loginCheckingEmail)
-    case .verifyMfaWebAuthn:
-      return t(.mfaChallengeWebauthnWaiting)
-    case .enrollWebAuthn:
-      return t(.mfaEnrollWebauthnWaiting)
-    default:
-      return nil
-    }
   }
 
   /// A link. Links stay live while a request is out, as the hosted page's do; one pressed then

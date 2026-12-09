@@ -7,6 +7,12 @@ import SwiftUI
 struct ButtonBlockView: View {
   let theme: ResolvedTheme
   let block: ButtonBlock
+  /// Drawn small, as wide as its words (`.hp-button--small`).
+  var small = false
+  /// A small button that runs the full width, as on a narrow screen.
+  var stretched = false
+  /// Standing in a row of buttons: as tall as the row, which is as tall as its tallest button.
+  var fillsRow = false
   let perform: (FormAction) -> Void
 
   /// The button did its work a moment ago, and says so.
@@ -14,15 +20,25 @@ struct ButtonBlockView: View {
 
   private var scale = FormScale()
 
-  init(theme: ResolvedTheme, block: ButtonBlock, perform: @escaping (FormAction) -> Void) {
+  init(
+    theme: ResolvedTheme, block: ButtonBlock, small: Bool = false, stretched: Bool = false,
+    fillsRow: Bool = false, perform: @escaping (FormAction) -> Void
+  ) {
     self.theme = theme
     self.block = block
+    self.small = small
+    self.stretched = stretched
+    self.fillsRow = fillsRow
     self.perform = perform
   }
 
   var body: some View {
     control
-      .buttonStyle(FormButtonStyle(theme: theme, style: block.style))
+      .buttonStyle(
+        FormButtonStyle(
+          theme: theme, style: block.style, small: small, stretched: stretched,
+          fillsRow: fillsRow)
+      )
       .disabled(block.disabled || block.busy)
       .opacity(
         block.disabled || block.busy ? ResolvedTheme.Button.disabledOpacity : ResolvedTheme.opaque
@@ -105,7 +121,7 @@ struct ButtonBlockView: View {
 
   private func words(_ text: String, lineHeight: Double? = nil) -> some View {
     let buttons = theme.metrics.buttons
-    let size = scale(buttons.fontSize)
+    let size = scale(small ? ResolvedTheme.SmallButton.fontSize : CGFloat(buttons.fontSize))
 
     return Text(text)
       .font(theme.body(size, buttons.fontWeight))
@@ -123,12 +139,24 @@ struct ButtonBlockView: View {
 struct FormButtonStyle: SwiftUI.ButtonStyle {
   let theme: ResolvedTheme
   let style: CanopyUI.ButtonStyle
+  /// Drawn small, as wide as its words (`.hp-button--small`).
+  var small = false
+  /// A small button that runs the full width.
+  var stretched = false
+  /// As tall as the row it stands in.
+  var fillsRow = false
 
   private var scale = FormScale()
 
-  init(theme: ResolvedTheme, style: CanopyUI.ButtonStyle) {
+  init(
+    theme: ResolvedTheme, style: CanopyUI.ButtonStyle, small: Bool = false,
+    stretched: Bool = false, fillsRow: Bool = false
+  ) {
     self.theme = theme
     self.style = style
+    self.small = small
+    self.stretched = stretched
+    self.fillsRow = fillsRow
   }
 
   func makeBody(configuration: Configuration) -> some View {
@@ -152,13 +180,30 @@ struct FormButtonStyle: SwiftUI.ButtonStyle {
       fill = pressed ? colors.surface2 : colors.surface
       text = colors.text
       edge = pressed ? colors.textSecondary : colors.fieldBorder
+    case .danger:
+      fill = colors.dangerButton
+      text = colors.dangerButtonText
+      edge = nil
+    case .dangerOutline:
+      fill = pressed ? colors.red.tint : .app(.clear)
+      text = colors.error
+      edge = colors.red.line
     }
 
     return configuration.label
       .foregroundStyle(text.color)
-      .padding(.vertical, CGFloat(buttons.paddingBlock))
-      .padding(.horizontal, CGFloat(buttons.paddingInline))
-      .frame(maxWidth: .infinity, minHeight: scale(buttons.height))
+      .padding(
+        .vertical, small ? ResolvedTheme.SmallButton.paddingBlock : CGFloat(buttons.paddingBlock)
+      )
+      .padding(
+        .horizontal,
+        small ? ResolvedTheme.SmallButton.paddingInline : CGFloat(buttons.paddingInline)
+      )
+      .frame(
+        maxWidth: small && !stretched ? nil : .infinity,
+        minHeight: scale(small ? ResolvedTheme.SmallButton.minHeight : CGFloat(buttons.height)),
+        maxHeight: fillsRow ? .infinity : nil
+      )
       .background(
         RoundedRectangle(cornerRadius: theme.radius.control, style: .continuous)
           .fill(fill.color)
@@ -204,8 +249,9 @@ struct FormSpinner: View {
   }
 }
 
-/// Buttons of equal weight side by side, each as wide as the others (`.hp-actions{gap:8px}`,
-/// `.hp-actions .hp-button{flex:1}`); one under another, the same gap apart, where a row is too
+/// Buttons of equal weight side by side, each as wide as the others and as tall as the tallest
+/// (`.hp-actions{display:flex;gap:8px}`, `.hp-actions .hp-button{flex:1}`: a flex row stretches
+/// its items to the row's height); one under another, the same gap apart, where a row is too
 /// narrow for their words.
 struct ActionsBlockView: View {
   let theme: ResolvedTheme
@@ -226,10 +272,12 @@ struct ActionsBlockView: View {
   private var row: some View {
     HStack(spacing: ResolvedTheme.Actions.gap) {
       ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
-        ButtonBlockView(theme: theme, block: button, perform: perform)
+        ButtonBlockView(theme: theme, block: button, fillsRow: true, perform: perform)
           .frame(maxWidth: .infinity)
       }
     }
+    // The row takes the height of its tallest button, and each button fills it.
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   private var column: some View {

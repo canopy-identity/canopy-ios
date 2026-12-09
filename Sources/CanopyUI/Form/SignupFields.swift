@@ -5,7 +5,14 @@ import Foundation
 /// wording its text holds for that language (`signupFields.<key>.*`), and the field's own
 /// where it holds none, as `localizeSignupFields` reads it.
 struct LocalizedField: Equatable, Sendable {
-  let field: SignupField
+  let key: String
+  let type: SignupField.Kind
+  let required: Bool
+  let personCanSee: Bool
+  let personCanEdit: Bool
+  let maxLength: Int?
+  let min: Double?
+  let max: Double?
   let label: String
   let helpText: String?
   let patternMessage: String?
@@ -15,7 +22,14 @@ struct LocalizedField: Equatable, Sendable {
     let own = { (key: String, fallback: String) in words.text.texts[key] ?? fallback }
     let prefix = "signupFields.\(field.key)"
 
-    self.field = field
+    key = field.key
+    type = field.type
+    required = field.required
+    personCanSee = field.personCanSee == true
+    personCanEdit = field.personCanEdit == true
+    maxLength = field.maxLength
+    min = field.min
+    max = field.max
 
     if field.type == .builtIn {
       label = field.label ?? ""
@@ -34,10 +48,26 @@ struct LocalizedField: Equatable, Sendable {
     }
   }
 
-  var key: String { field.key }
-  var isBuiltIn: Bool { field.type == .builtIn }
+  /// A name as the profile asks it, as `nameFields` makes it: required only where the
+  /// Environment's list holds it as required, as the API checks it.
+  init(name key: String, in list: [SignupField]) {
+    self.key = key
+    type = .builtIn
+    required = list.contains { $0.key == key && $0.required }
+    personCanSee = true
+    personCanEdit = true
+    maxLength = nil
+    min = nil
+    max = nil
+    label = ""
+    helpText = nil
+    patternMessage = nil
+    choices = []
+  }
+
+  var isBuiltIn: Bool { type == .builtIn }
   /// Whether the person sees the field: every name, and an own field the Environment shows.
-  var visible: Bool { isBuiltIn || field.personCanSee == true }
+  var visible: Bool { isBuiltIn || personCanSee }
 }
 
 /// The fields a form asks, described: each block in the list's order, the list of refused
@@ -50,13 +80,15 @@ struct AskedFields: Equatable, Sendable {
   var summary: ErrorSummaryBlock?
   /// The refused fields, in the list's order.
   var refused: [FieldKey]
+  /// The refused fields as the list of them names each.
+  var refusedItems: [ErrorSummaryBlock.Item]
   /// A refusal named a field this form does not draw.
   var stray: Bool
   /// The first field that takes typing, which the form opens on.
   var opening: FieldKey?
 }
 
-extension Screens {
+extension Describing {
   /// The sign-up fields a form asks, as `#askFields` and `signupFieldControls` draw them: in the
   /// form's language, with each refused field's error beside it.
   ///
@@ -73,7 +105,29 @@ extension Screens {
     password: FieldBlock?,
     confirm: FieldBlock? = nil
   ) -> AskedFields {
-    let localized = list.map { LocalizedField($0, words) }
+    askFields(
+      localized: list.map { LocalizedField($0, words) }, problems: problems,
+      nameLabels: nameLabels, email: email, password: password, confirm: confirm)
+  }
+
+  /// The fields of `localized` a form asks, as `askFields` draws them.
+  ///
+  /// - Parameters:
+  ///   - locked: the line under a field the person sees and may not change; with one, such a
+  ///     field is drawn read-only, showing its answer in `values`.
+  ///   - values: the answers a read-only field shows, by key, as the controls hold them.
+  ///   - nameMaxLength: the most characters a name takes.
+  func askFields(
+    localized: [LocalizedField],
+    problems: [SignupFieldProblem],
+    nameLabels: (first: String, last: String),
+    email: FieldBlock? = nil,
+    password: FieldBlock? = nil,
+    confirm: FieldBlock? = nil,
+    locked: String? = nil,
+    values: [String: String] = [:],
+    nameMaxLength: Int? = nil
+  ) -> AskedFields {
     var errors: [String: String] = [:]
 
     for problem in problems {
@@ -115,11 +169,17 @@ extension Screens {
         continue
       }
 
-      let made = control(asked, error: errors[asked.key], nameLabels: nameLabels)
+      var made = control(asked, error: errors[asked.key], nameLabels: nameLabels)
+
+      if asked.isBuiltIn {
+        made.maxLength = nameMaxLength
+      } else if let locked, !asked.personCanEdit {
+        made = lockedControl(made, asked, value: values[asked.key] ?? "", locked: locked)
+      }
 
       drawn.append((asked.key, .signupField(made)))
 
-      if !(made.control == .checkbox) {
+      if made.control != .checkbox, !made.readOnly {
         opening = opening ?? made.key
       }
 
@@ -136,6 +196,7 @@ extension Screens {
       summary: refused.count > 1
         ? ErrorSummaryBlock(title: t(.fieldsSummary), items: refused) : nil,
       refused: refused.map(\.field),
+      refusedItems: refused,
       stray: problems.contains { errors[$0.key] == nil },
       opening: opening)
   }
@@ -144,7 +205,7 @@ extension Screens {
   private func control(
     _ asked: LocalizedField, error: String?, nameLabels: (first: String, last: String)
   ) -> SignupFieldBlock {
-    let field = asked.field
+    let field = asked
     let optional = field.required ? nil : t(.commonOptional)
 
     if asked.isBuiltIn {
@@ -206,6 +267,44 @@ extension Screens {
     return made
   }
 
+  /// A field the person sees and may not change, as `lockedControl` draws it: its answer
+  /// read-only, with the line saying who may change it, required of nobody; a choice shows as the
+  /// words it is offered under.
+  private func lockedControl(
+    _ made: SignupFieldBlock, _ asked: LocalizedField, value: String, locked: String
+  ) -> SignupFieldBlock {
+    var held = made
+
+    held.readOnly = true
+    held.locked = locked
+    held.optional = nil
+    held.required = false
+    held.error = nil
+    held.count = nil
+    held.note = nil
+    held.shown =
+      asked.type == .dropdown
+      ? (asked.choices.first { $0.value == value }?.label ?? value) : value
+    held.accessibilityLabel =
+      asked.type == .checkbox ? Self.labelText(asked.label) : asked.label
+    held.accessibilityHint = Self.described(asked.helpText, locked)
+
+    // A choice shows as words in a field, as the web form draws it read-only.
+    if case .dropdown = made.control {
+      held.control = .text
+      held.role = .text
+    }
+
+    return held
+  }
+
+  /// A name read-only, as the profile shows a name the person may not change.
+  func readOnlyName(_ key: FieldKey, label: String, value: String) -> SignupFieldBlock {
+    SignupFieldBlock(
+      key: key, role: key == .firstName ? .givenName : .familyName, control: .text, label: label,
+      required: false, readOnly: true, shown: value, accessibilityLabel: label)
+  }
+
   /// The drawn fields, the two names sharing a row where one follows the other.
   private static func paired(_ drawn: [(key: String, block: Block)]) -> [Block] {
     var blocks: [Block] = []
@@ -236,7 +335,7 @@ extension Screens {
   /// pattern the customer wrote a sentence for says theirs.
   func signupProblemText(_ asked: LocalizedField, _ problem: SignupFieldProblem) -> String {
     let formats = Formats(language: words.text.language)
-    let field = asked.field
+    let field = asked
     let custom = !asked.isBuiltIn
 
     switch problem.code {
@@ -285,7 +384,7 @@ extension Screens {
   func signupRangeText(_ asked: LocalizedField) -> String? {
     let formats = Formats(language: words.text.language)
 
-    switch (asked.field.min, asked.field.max) {
+    switch (asked.min, asked.max) {
     case (let min?, let max?):
       return t(
         .fieldsRangeBetween, ["min": .init(formats.number(min)), "max": .init(formats.number(max))])

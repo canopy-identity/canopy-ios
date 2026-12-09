@@ -28,6 +28,7 @@ struct SignInFactorScreensTests {
       $0["mfa_trusted_device_days"] = days
       $0["passkey_login_enabled"] = passkeyLogin
       $0["product_display_name"] = "Example"
+      $0["native_passkeys_available"] = true
       change(&$0)
     }
 
@@ -40,7 +41,7 @@ struct SignInFactorScreensTests {
     _ state: SignInState, _ flow: SignInFlow, activity: FormAction? = nil, cancel: Bool = false
   ) throws -> ScreenContent {
     Screens(
-      flow: flow, fields: SignInFields(), activity: activity.map { Activity(action: $0) },
+      flow: flow, fields: FormFields(), activity: activity.map { Activity(action: $0) },
       showsCancel: cancel
     ).describe(state.inCatalog())
   }

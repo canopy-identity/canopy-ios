@@ -3,44 +3,6 @@ import Canopy
 import Combine
 import Foundation
 
-/// What the person has typed. The address is kept while the form moves between screens; every
-/// other value is kept only while its screen stays up.
-struct SignInFields: Equatable, Sendable {
-  var email = ""
-  var password = ""
-  var confirmPassword = ""
-  var code = ""
-  var firstName = ""
-  var lastName = ""
-  /// The answers to the Environment's own sign-up fields, by key, as typed: text, a choice's
-  /// value, a number as typed, a ticked box as `"true"`.
-  var profile: [String: String] = [:]
-  /// The name a second factor being set up is given.
-  var factorLabel = ""
-  /// "Remember this device" is ticked.
-  var rememberDevice = false
-  /// The recovery codes' acknowledgement is ticked.
-  var acknowledged = false
-
-  /// The values that survive the screen being drawn again after an answer: what the web form
-  /// keeps (`email`, the names), not the passwords or codes it reads from the fields once.
-  mutating func forgetSecrets() {
-    forgetPasswords()
-    code = ""
-  }
-
-  /// The passwords alone: a refusal that is not about the code leaves the code typed.
-  mutating func forgetPasswords() {
-    password = ""
-    confirmPassword = ""
-  }
-
-  /// Everything but the address, for a new screen.
-  mutating func keepOnlyEmail() {
-    self = SignInFields(email: email)
-  }
-}
-
 /// Why the form could not load, in the words held for its language or the built-in English.
 struct LoadFailure: Equatable, Sendable {
   let error: CanopyError
@@ -76,7 +38,7 @@ final class SignInModel: ObservableObject {
   @Published private(set) var state: SignInState?
   /// The request out, if any: every action is refused until it is answered.
   @Published private(set) var activity: Activity?
-  @Published var fields = SignInFields() {
+  @Published var fields = FormFields() {
     didSet {
       unmarkEdited(from: oldValue)
     }
@@ -203,7 +165,7 @@ final class SignInModel: ObservableObject {
       return
     }
 
-    fields = SignInFields()
+    fields = FormFields()
     signedInEmail = await heldEmail()
 
     do {
@@ -630,7 +592,7 @@ final class SignInModel: ObservableObject {
   /// A mark the input checks left on a field goes as soon as that field is edited, as the
   /// browser's own message goes when the person types; an error the API gave stays until the
   /// form is sent again, as on the web.
-  private func unmarkEdited(from old: SignInFields) {
+  private func unmarkEdited(from old: FormFields) {
     guard var current = state, !current.invalid.isEmpty else {
       return
     }
@@ -670,7 +632,7 @@ final class SignInModel: ObservableObject {
 
   /// The sign-up form's inputs in the Environment's order: the address and the password, each
   /// name and each answer the person sees, required where the field is.
-  static func signUpRules(_ list: [SignupField], _ typed: SignInFields) -> [InputRule] {
+  static func signUpRules(_ list: [SignupField], _ typed: FormFields) -> [InputRule] {
     list.compactMap { asked in
       switch asked.key {
       case "email":
@@ -705,7 +667,7 @@ final class SignInModel: ObservableObject {
       try await calls.resendVerificationEmail(email: email, language: words?.text.language)
       go(step.state)
     case .reportSignedIn(let signedIn):
-      fields = SignInFields()
+      fields = FormFields()
       signedInHere = true
       go(step.state)
       onOutcome(

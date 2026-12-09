@@ -42,7 +42,7 @@ struct FormFooterTests {
   private static func footer(
     _ flow: SignInFlow, _ state: SignInState = SignInState(.login(LoginPage(view: .password)))
   ) -> [String] {
-    let content = Screens(flow: flow, fields: SignInFields()).describe(state.inCatalog())
+    let content = Screens(flow: flow, fields: FormFields()).describe(state.inCatalog())
 
     return (content.footer?.items ?? []).map(describe)
   }

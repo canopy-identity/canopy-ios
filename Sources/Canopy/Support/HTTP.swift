@@ -65,12 +65,13 @@ struct URLSessionTransport: HTTPTransport {
 
 /// How the SDK reads answers: every failure becomes a `CanopyError`, never a decoding error.
 enum HTTPReading {
-  /// Send `request`; no answer at all is `unreachable`.
+  /// Send `request`, named by the SDK's `User-Agent` unless it names its own; no answer at all
+  /// is `unreachable`.
   static func send(_ request: HTTPRequest, over transport: any HTTPTransport) async throws
     -> HTTPResponse
   {
     do {
-      return try await transport.send(request)
+      return try await transport.send(ClientAgent.applied(to: request))
     } catch is CancellationError {
       throw CancellationError()
     } catch {

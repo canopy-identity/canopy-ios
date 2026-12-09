@@ -327,7 +327,7 @@ private struct Harness: Sendable {
 }
 
 /// No ceremony runs in these steps.
-private struct NoPasskeys: PasskeyAuthenticator {
+struct NoPasskeys: PasskeyAuthenticator {
   func assert(_ request: PasskeyAssertionRequest) async throws -> PasskeyAssertion {
     throw PasskeyRefusal.notSupported
   }

@@ -139,7 +139,7 @@ struct ResolvedThemeTests {
 
   @Test("each color the app sets replaces the theme's, the accent for button, focus and link")
   func colorOverrides() throws {
-    let appearance = CanopySignInAppearance(
+    let appearance = CanopyFormAppearance(
       accent: CanopyColorPair(.purple),
       buttonText: CanopyColorPair(.black),
       background: CanopyColorPair(.gray),
@@ -162,7 +162,7 @@ struct ResolvedThemeTests {
 
   @Test("a color pair draws its own color in each look")
   func colorPair() throws {
-    let appearance = CanopySignInAppearance(accent: CanopyColorPair(light: .blue, dark: .orange))
+    let appearance = CanopyFormAppearance(accent: CanopyColorPair(light: .blue, dark: .orange))
     let theme = try Self.theme(scheme: "system")
     let light = ResolvedTheme(
       theme: theme, environmentScheme: .light, width: Self.wide, appearance: appearance)
@@ -177,7 +177,7 @@ struct ResolvedThemeTests {
   func schemeOverride() throws {
     let resolved = ResolvedTheme(
       theme: try FormFixtures.theme(), environmentScheme: .light, width: Self.wide,
-      appearance: CanopySignInAppearance(colorScheme: .dark))
+      appearance: CanopyFormAppearance(colorScheme: .dark))
 
     #expect(resolved.colorScheme == .dark)
     #expect(resolved.colors.background == ThemeColor("#09090b"))
@@ -185,7 +185,7 @@ struct ResolvedThemeTests {
 
   @Test("the app's radii, fonts and logo replace the theme's")
   func otherOverrides() throws {
-    let appearance = CanopySignInAppearance(
+    let appearance = CanopyFormAppearance(
       controlRadius: 4, cardRadius: 20, headingFontFamily: "Brand Serif",
       bodyFontFamily: "Brand Sans", logo: Image(systemName: "leaf"))
     let resolved = ResolvedTheme(
@@ -202,7 +202,7 @@ struct ResolvedThemeTests {
 
   @Test("the app's values hold on the compact card")
   func overridesHoldOnCompact() throws {
-    let appearance = CanopySignInAppearance(
+    let appearance = CanopyFormAppearance(
       accent: CanopyColorPair(.purple), controlRadius: 4, cardRadius: 20)
     let resolved = ResolvedTheme(
       theme: try FormFixtures.theme(), environmentScheme: .light, width: Self.phone,

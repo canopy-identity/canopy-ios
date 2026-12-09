@@ -31,7 +31,7 @@
       client: CanopyDirectClient,
       start: CanopySignInStart = .signIn,
       options: CanopySignInOptions = CanopySignInOptions(),
-      appearance: CanopySignInAppearance = CanopySignInAppearance(),
+      appearance: CanopyFormAppearance = CanopyFormAppearance(),
       onOutcome: @escaping @MainActor (CanopySignInOutcome) -> Void
     ) {
       super.init(

@@ -15,7 +15,7 @@
       /// The configuration the state is drawn on.
       let flow: SignInFlow
       /// What is typed when the state is opened.
-      let fields: SignInFields
+      let fields: FormFields
       let activity: Activity?
       let signedInEmail: String?
       let now: Date
@@ -29,7 +29,7 @@
       }
 
       /// The screen, as the describers draw it with `typed` in its fields.
-      func content(_ typed: SignInFields, showsCancel: Bool = false) -> ScreenContent {
+      func content(_ typed: FormFields, showsCancel: Bool = false) -> ScreenContent {
         Screens(
           flow: flow, fields: typed, activity: activity, showsCancel: showsCancel,
           signedInEmail: signedInEmail, now: now
@@ -57,6 +57,8 @@
     }
 
     let entries: [Entry]
+    /// The account form's states.
+    let accountEntries: [AccountEntry]
     /// The loading and failed-load states.
     let loads: [LoadEntry]
     /// The look the states are drawn in.
@@ -79,6 +81,33 @@
       return order.map { Group(id: $0, entries: byGroup[$0] ?? []) }
     }
 
+    /// The account form's states, by screen.
+    var accountGroups: [AccountGroup] {
+      var order: [String] = []
+      var byGroup: [String: [AccountEntry]] = [:]
+
+      for entry in accountEntries {
+        if byGroup[entry.group] == nil {
+          order.append(entry.group)
+        }
+
+        byGroup[entry.group, default: []].append(entry)
+      }
+
+      return order.map { AccountGroup(id: $0, entries: byGroup[$0] ?? []) }
+    }
+
+    /// The account form's states of one screen.
+    struct AccountGroup: Identifiable {
+      let id: String
+      let entries: [AccountEntry]
+    }
+
+    /// The account form's entry named `id`, if the catalog has it.
+    func accountEntry(_ id: String) -> AccountEntry? {
+      accountEntries.first { $0.id == id }
+    }
+
     /// The entry named `id`, if the catalog has it.
     func entry(_ id: String) -> Entry? {
       entries.first { $0.id == id }
@@ -86,8 +115,9 @@
 
     /// The catalog over a recorded configuration, wording and look, as the API answers them
     /// (`get_config`, `get_text`, `get_theme`): the configuration is changed per state for the
-    /// ways in each shows.
-    init(config: Data, text: Data, theme: Data) throws {
+    /// ways in each shows. The account form's states are drawn with `accountText`, the words
+    /// `get_text` answers for the account form.
+    init(config: Data, text: Data, theme: Data, accountText: Data? = nil) throws {
       guard let base = try JSONSerialization.jsonObject(with: config) as? [String: Any] else {
         throw Failure.unreadable("config")
       }
@@ -111,11 +141,18 @@
       try builder.signedIn()
 
       entries = builder.entries
-      loads = FormCatalog.loads(
-        Words(words),
-        footer: FormFooter(
-          branding: try builder.branded(Builder.footerLinks, attribution: true).config.branding,
-          words: Words(words)))
+
+      let footer = FormFooter(
+        branding: try builder.branded(Builder.footerLinks, attribution: true).config.branding,
+        words: Words(words))
+      let accountWords = Words(try FormCatalog.accountText(words, own: accountText))
+      var account = AccountBuilder(base: base, words: accountWords)
+
+      try account.build()
+      accountEntries = account.entries
+      loads =
+        FormCatalog.loads(Words(words), footer: footer)
+        + FormCatalog.accountLoads(accountWords, footer: footer)
     }
 
     /// The loading and failed-load states, the failure in `words` where the look is known (it
@@ -178,6 +215,8 @@
       ) throws -> SignInFlow {
         var config = base
 
+        // A phone app the Environment runs passkeys for; a state without them says so.
+        config["native_passkeys_available"] = true
         change(&config)
 
         let decoded = try JSONDecoder().decode(
@@ -191,7 +230,7 @@
       /// Adds `state` under its name, with `variant` after `~` where the name is taken.
       mutating func add(
         _ state: SignInState, _ flow: SignInFlow, variant: String? = nil,
-        fields: SignInFields = SignInFields(), activity: FormAction? = nil,
+        fields: FormFields = FormFields(), activity: FormAction? = nil,
         signedInEmail: String? = nil
       ) {
         let name = FormCatalog.stateName(state)
@@ -308,7 +347,6 @@
           $0["allow_self_signup"] = true
           $0["email_otp_login_enabled"] = true
           $0["passkey_login_enabled"] = true
-          $0["native_passkeys_available"] = true
           $0["social_providers"] = Self.providers
         }
         let code = try flow {
@@ -325,7 +363,7 @@
           $0["password_login_enabled"] = false
           $0["allow_self_signup"] = false
         }
-        let typed = SignInFields(email: Self.email, password: "correct horse")
+        let typed = FormFields(email: Self.email, password: "correct horse")
 
         func login(_ page: LoginPage, alert: FormMessage? = nil) -> SignInState {
           SignInState(.login(page), alert: alert)
@@ -350,13 +388,13 @@
         var invalid = login(LoginPage(view: .password))
 
         invalid.invalid = [InvalidInput(key: .email, problem: .format, action: .signInWithPassword)]
-        add(invalid, password, fields: SignInFields(email: "ada"))
+        add(invalid, password, fields: FormFields(email: "ada"))
 
         add(
           login(
             LoginPage(
               view: .password, narrowing: Narrowing(allowed: ["password"], ssoAvailable: false))),
-          everyWay, fields: SignInFields(email: Self.email))
+          everyWay, fields: FormFields(email: Self.email))
         add(
           login(
             LoginPage(
@@ -368,38 +406,38 @@
               text: words.get(
                 .refusalsMethodNotAllowedUse,
                 ["method": WordValue(stringLiteral: words.get(.loginWaysEmailOtp))]))),
-          everyWay, fields: SignInFields(email: Self.email))
+          everyWay, fields: FormFields(email: Self.email))
 
         add(login(LoginPage(view: .code)), code)
         add(login(LoginPage(view: .code), alert: refusal("auth.rate_limited", status: 429)), code)
         add(
           login(LoginPage(view: .code, otpSent: true)), code,
-          fields: SignInFields(email: Self.email))
+          fields: FormFields(email: Self.email))
         add(
           login(
             LoginPage(view: .code, otpSent: true), alert: refusal("auth.email_otp_login_invalid")),
-          code, fields: SignInFields(email: Self.email))
+          code, fields: FormFields(email: Self.email))
 
         add(login(LoginPage(view: .providers)), providersOnly)
         add(login(LoginPage(view: .sso)), sso)
         add(
           login(LoginPage(view: .sso)), sso, variant: "checking",
-          fields: SignInFields(email: Self.email), activity: .continueWithSso)
+          fields: FormFields(email: Self.email), activity: .continueWithSso)
         add(
           login(LoginPage(view: .sso, ssoNotFound: true)), sso,
-          fields: SignInFields(email: Self.email))
+          fields: FormFields(email: Self.email))
         add(
           login(LoginPage(view: .sso, ssoEmail: Self.email)), sso,
-          fields: SignInFields(email: Self.email))
+          fields: FormFields(email: Self.email))
         add(
           login(LoginPage(view: .sso, ssoEmail: Self.email, ssoNotFound: true)), sso,
-          fields: SignInFields(email: Self.email))
+          fields: FormFields(email: Self.email))
         add(
           login(LoginPage(view: .sso, ssoEmail: Self.email, ssoRecoveryOpen: true)), sso,
-          fields: SignInFields(email: Self.email))
+          fields: FormFields(email: Self.email))
         add(
           login(LoginPage(view: .sso, ssoRecoveryOpen: true)), sso,
-          fields: SignInFields(email: Self.email))
+          fields: FormFields(email: Self.email))
       }
 
       // MARK: Sign up
@@ -424,7 +462,7 @@
         add(SignInState(.register(RegisterPage())), few, variant: "providers")
         add(
           SignInState(.register(RegisterPage())), open, variant: "busy",
-          fields: SignInFields(email: Self.email, password: "correct horse", firstName: "Ada"),
+          fields: FormFields(email: Self.email, password: "correct horse", firstName: "Ada"),
           activity: .submitSignUp)
         add(SignInState(.register(RegisterPage()), alert: refusal("auth.password_breached")), open)
         add(
@@ -730,7 +768,7 @@
         let firstNameRequired: [SignupFieldProblem] = try decode([
           ["key": "first_name", "code": "required", "message": ""]
         ])
-        let typed = SignInFields(firstName: "Grace", lastName: "Hopper")
+        let typed = FormFields(firstName: "Grace", lastName: "Hopper")
 
         add(page(activate), flow, fields: typed)
 

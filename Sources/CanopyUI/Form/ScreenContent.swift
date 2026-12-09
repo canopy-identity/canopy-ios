@@ -26,6 +26,16 @@ struct ScreenContent: Equatable, Sendable {
   var cancel: LinkBlock?
   /// The links and the mark under the card.
   var footer: FormFooter?
+  /// The way back above the heading, such as "Back to Security settings".
+  var back: LinkBlock?
+  /// What stands between the heading and the alert: the tabs between sibling screens.
+  var tabs: TabsBlock?
+  /// Drawn in the wider column, its head set at the start, as a settings screen is
+  /// (`.hp-col--wide`).
+  var wide = false
+  /// The parts are sections drawn straight on the card (`.hp-section`), each standing its own
+  /// margin below what is above it, rather than forms (`.hp-body`).
+  var sectionsOnCard = false
 
   init(
     heading: String?,
@@ -37,7 +47,11 @@ struct ScreenContent: Equatable, Sendable {
     focus: FocusTarget? = nil,
     sections: [[Block]] = [],
     cancel: LinkBlock? = nil,
-    footer: FormFooter? = nil
+    footer: FormFooter? = nil,
+    back: LinkBlock? = nil,
+    tabs: TabsBlock? = nil,
+    wide: Bool = false,
+    sectionsOnCard: Bool = false
   ) {
     self.heading = heading
     self.subtitle = subtitle
@@ -49,17 +63,33 @@ struct ScreenContent: Equatable, Sendable {
     self.sections = sections.filter { !$0.isEmpty }
     self.cancel = cancel
     self.footer = footer
+    self.back = back
+    self.tabs = tabs
+    self.wide = wide
+    self.sectionsOnCard = sectionsOnCard
   }
 
   /// Every block, part after part, with a group's blocks in its place: a group only spaces
   /// what it holds.
   var blocks: [Block] {
-    sections.flatMap { $0 }.flatMap { block -> [Block] in
-      if case .group(let group) = block {
-        return group.blocks
-      }
+    Self.flattened(sections.flatMap { $0 })
+  }
 
-      return [block]
+  /// `blocks` with each group's and each section's blocks in its place.
+  static func flattened(_ blocks: [Block]) -> [Block] {
+    blocks.flatMap { block -> [Block] in
+      switch block {
+      case .group(let group):
+        return flattened(group.blocks)
+      case .section(let section):
+        return flattened(section.blocks)
+      case .fieldset(let fieldset):
+        return flattened(fieldset.blocks)
+      case .body(let blocks):
+        return flattened(blocks)
+      default:
+        return [block]
+      }
     }
   }
 
@@ -86,6 +116,19 @@ enum FormIcon: String, Equatable, Sendable {
   case signOut
   /// Saving or sharing, as the system's share control shows it.
   case share
+  case shield
+  /// No longer trusted.
+  case shieldOff
+  case laptop
+  /// A device nothing is known about.
+  case question
+  /// Recovery codes.
+  case codes
+  case plus
+  /// A row's menu.
+  case more
+  /// A refusal's mark.
+  case error
 }
 
 /// The mark above an outcome screen's heading.
@@ -133,6 +176,8 @@ enum FocusTarget: Equatable, Sendable {
 /// The value a control edits, in the model's fields.
 enum FieldKey: Hashable, Sendable {
   case email
+  /// The password held now, beside a new one.
+  case currentPassword
   case password
   case confirmPassword
   case code
@@ -144,6 +189,8 @@ enum FieldKey: Hashable, Sendable {
   case acknowledgement
   /// "Remember this device".
   case rememberDevice
+  /// "Sign out this device too".
+  case includeThisDevice
   /// One of the Environment's own sign-up fields, by key.
   case profile(String)
 }
@@ -292,6 +339,8 @@ struct FieldBlock: Equatable, Sendable {
   var maxLength: Int?
   var count: CharacterCount?
   var reveal: RevealControl?
+  /// The line under a field the person may not change, saying who may.
+  var locked: String?
   /// The link under the field, such as "Forgot password?".
   var under: LinkBlock?
   /// What Return does on this field: the action of the form it is in.
@@ -306,6 +355,11 @@ enum ButtonStyle: String, Equatable, Sendable {
   case secondary
   /// A passkey or provider button, with its mark.
   case social
+  /// One that ends or removes something (`.hp-button--danger`).
+  case danger
+  /// One that ends or removes something, inside a list's footer: outlined in red
+  /// (`.hp-rows__actions .hp-button--danger`).
+  case dangerOutline
 }
 
 /// The mark on a passkey or provider button.
@@ -401,6 +455,8 @@ struct CheckboxBlock: Equatable, Sendable {
   var optional: String?
   var required: Bool
   var disabled = false
+  /// The line under a box the person may not change, saying who may.
+  var locked: String?
   var accessibilityLabel: String
   var accessibilityHint: String?
 }
@@ -468,6 +524,16 @@ struct SignupFieldBlock: Equatable, Sendable {
   var required: Bool
   var disabled = false
   var count: CharacterCount?
+  /// The most characters it takes, past which typing stops (`maxlength`).
+  var maxLength: Int?
+  /// Shown and not changed: the field draws `shown` rather than what is typed
+  /// (`.hp-input--readonly`).
+  var readOnly = false
+  /// The value a read-only field shows: a choice as the words it is offered under, a box as
+  /// `"true"` when ticked.
+  var shown: String?
+  /// The line under a field the person may not change, saying who may (`.hp-locked`).
+  var locked: String?
   var accessibilityLabel: String
   var accessibilityHint: String?
 }
@@ -480,6 +546,35 @@ struct GroupBlock: Equatable, Sendable {
   var blocks: [Block]
   /// Another group stands right before this one.
   var ruled: Bool
+}
+
+/// Controls under a legend, in a bordered panel, as `.hp-fieldset` holds "Verify it's you".
+struct FieldsetBlock: Equatable, Sendable {
+  var legend: String
+  var blocks: [Block]
+}
+
+/// Several choices under one name, one of them chosen, as `.hp-choices` holds radio buttons.
+struct RadioChoicesBlock: Equatable, Sendable {
+  struct Item: Equatable, Sendable {
+    var text: String
+    var selected: Bool
+    var action: FormAction
+  }
+
+  var items: [Item]
+  /// What a screen reader calls the group.
+  var accessibilityLabel: String
+  /// A request is out: nothing can be chosen.
+  var disabled = false
+}
+
+/// A large choice that leads onward, as `.hp-choice` draws one: its icon, title and detail.
+struct ChoiceBlock: Equatable, Sendable {
+  var icon: FormIcon
+  var title: String
+  var detail: String
+  var action: FormAction
 }
 
 struct DisclosureBlock: Equatable, Sendable {
@@ -522,6 +617,25 @@ indirect enum Block: Equatable, Sendable {
   case step(number: Int, title: String)
   /// A message inside the form rather than in the screen's alert slot.
   case notice(FormMessage)
+  /// A titled section of a settings screen, and what it holds.
+  case section(SectionBlock)
+  /// Rows in one bordered list, ending in a footer when it has one.
+  case rows(RowsBlock)
+  /// An empty list's placeholder.
+  case emptyState(EmptyStateBlock)
+  /// The foot of a form that saves several fields at once.
+  case saveBar(SaveBarBlock)
+  /// A muted line under what a section holds, such as why its names cannot be changed
+  /// (`.hp-section__detail`).
+  case detail(String)
+  /// Controls under a legend, in a bordered panel.
+  case fieldset(FieldsetBlock)
+  case radios(RadioChoicesBlock)
+  case choice(ChoiceBlock)
+  /// A muted line that explains the controls around it (`.hp-hint`).
+  case hint(String)
+  /// Blocks spaced as one `.hp-body`, inside another part.
+  case body([Block])
 }
 
 /// Everything a control on a screen can ask the model to do.
@@ -599,4 +713,65 @@ enum FormAction: Hashable, Sendable {
   case signOutForInvitation
   /// Signing in, with the invited address filled in.
   case signInFromInvitation
+
+  // The account form
+  /// One of the tabs between the security settings and the profile, read afresh.
+  case showAccountTab(CanopyAccountStart)
+  /// "Back to Security settings", from a change screen.
+  case backToSecurity
+  /// A change screen, from a row or a section's button.
+  case openChange(AccountChange)
+  /// Sign out one of the other sessions, by its id.
+  case signOutSession(String)
+  /// Stop trusting one device, by its id.
+  case stopTrustingDevice(String)
+  case saveProfile
+  case discardProfile
+  /// Prove it's you with another second factor, on a change screen.
+  case chooseStepUpProof(SecondProof)
+  /// "Email me a code", the proof of a person with no password and no second factor.
+  case sendStepUpCode
+  case resendStepUpCode
+  /// Change the password, or set a first one.
+  case savePassword
+  case requestEmailChange
+  case confirmEmailChange
+  /// Link or unlink the social account the screen names.
+  case submitLinked
+  /// Prove it's you with the code typed for the factor shown.
+  case proveStepUp
+  /// Prove it's you with a passkey or security key, through the system's prompt.
+  case proveWithPasskey
+  /// Prove it's you with the password or the emailed code, for a person with no second factor.
+  case submitFirstProof
+  /// Start setting up an authenticator app.
+  case startAuthenticatorSetup
+  /// Choose a security key or passkey as the method to add.
+  case openSecurityKeySetup
+  /// Save the authenticator app with the code it shows.
+  case verifyAuthenticator
+  /// Add a security key, or a passkey to sign in with, through the system's prompt.
+  case addKey(passkey: Bool)
+  /// Back to the security settings once the recovery codes are saved.
+  case continueFromCodes
+  /// Do what a confirmation screen asks to confirm.
+  case confirmChange
+}
+
+/// A change the security settings open a screen for.
+enum AccountChange: Hashable, Sendable {
+  case changeEmail
+  /// Change the password, or set a first one.
+  case password
+  case addSignInPasskey
+  case addSecondFactor
+  /// Remove a passkey or a second factor, by its id.
+  case removeFactor(String)
+  case regenerateCodes
+  /// Link a social account, by the provider's slug.
+  case link(String)
+  /// Unlink a linked account, by its id.
+  case unlink(String)
+  case signOutEverywhere
+  case stopTrustingDevices
 }

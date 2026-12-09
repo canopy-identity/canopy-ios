@@ -41,7 +41,7 @@ struct ScreenSectionsTests {
   private static func shape(
     _ state: SignInState, _ flow: SignInFlow, cancel: Bool = false
   ) -> [String] {
-    let content = Screens(flow: flow, fields: SignInFields(), showsCancel: cancel)
+    let content = Screens(flow: flow, fields: FormFields(), showsCancel: cancel)
       .describe(state.inCatalog())
 
     return content.drawnSections.map { section in
@@ -75,7 +75,53 @@ struct ScreenSectionsTests {
     case .step: "step"
     case .notice: "notice"
     case .group: "group"
+    case .section: "section"
+    case .rows: "rows"
+    case .emptyState: "empty"
+    case .saveBar: "save-bar"
+    case .detail: "detail"
+    case .fieldset: "fieldset"
+    case .radios: "radios"
+    case .choice: "choice"
+    case .hint: "hint"
+    case .body: "body"
     }
+  }
+
+  /// Each part of an account form screen, as the kinds of its blocks.
+  private static func accountShape(_ state: AccountState, fields: [[String: Any]]? = nil) throws
+    -> [String]
+  {
+    let config = try FormFixtures.config { config in
+      if let fields {
+        config["signup_fields"] = fields
+      }
+    }
+    let content = AccountScreens(
+      config: config, words: Words(try FormFixtures.accountStandInText()), fields: FormFields()
+    ).describe(state.inCatalog())
+
+    return content.drawnSections.map { section in
+      section.map(kind).joined(separator: " ")
+    }
+  }
+
+  @Test("the security settings: each section a part of its own, straight on the card")
+  func accountSecurity() throws {
+    #expect(
+      try Self.accountShape(AccountState(.security(AccountSamples.full()))) == [
+        "section", "section", "section", "section",
+      ])
+  }
+
+  @Test("the profile: its sections and the save bar in one part")
+  func accountProfile() throws {
+    let profile = try AccountSamples.profile { $0["profile"] = AccountSamples.answers }
+
+    #expect(
+      try Self.accountShape(
+        AccountState(.profile(ProfilePage(profile: profile))),
+        fields: AccountSamples.profileFields()) == ["section section save-bar"])
   }
 
   @Test("signing in by password: the providers, the or, the form, the other ways, the footnote")

@@ -75,6 +75,8 @@ struct FieldFrame<Box: View>: View {
   var note: String?
   /// A count under the box, for several lines of text (`.hp-count-row`).
   var count: AnyView?
+  /// The line saying who may change a field the person may not (`.hp-locked`).
+  var locked: String?
   var under: LinkBlock?
   let perform: (FormAction) -> Void
   @ViewBuilder let box: () -> Box
@@ -83,8 +85,9 @@ struct FieldFrame<Box: View>: View {
 
   init(
     theme: ResolvedTheme, label: String, optional: String? = nil, hint: String? = nil,
-    error: String? = nil, note: String? = nil, count: AnyView? = nil, under: LinkBlock? = nil,
-    perform: @escaping (FormAction) -> Void, @ViewBuilder box: @escaping () -> Box
+    error: String? = nil, note: String? = nil, count: AnyView? = nil, locked: String? = nil,
+    under: LinkBlock? = nil, perform: @escaping (FormAction) -> Void,
+    @ViewBuilder box: @escaping () -> Box
   ) {
     self.theme = theme
     self.label = label
@@ -93,6 +96,7 @@ struct FieldFrame<Box: View>: View {
     self.error = error
     self.note = note
     self.count = count
+    self.locked = locked
     self.under = under
     self.perform = perform
     self.box = box
@@ -127,6 +131,11 @@ struct FieldFrame<Box: View>: View {
 
       if let note {
         HintLine(theme: theme, text: note)
+          .padding(.top, CGFloat(fields.hintGap))
+      }
+
+      if let locked {
+        LockedLine(theme: theme, text: locked)
           .padding(.top, CGFloat(fields.hintGap))
       }
 
@@ -203,6 +212,37 @@ struct HintLine: View {
         lineHeight: theme.metrics.text.lineHeight
       )
       .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+/// The line under a field the person may not change, saying who may, after the lock
+/// (`.hp-hint.hp-locked`).
+struct LockedLine: View {
+  let theme: ResolvedTheme
+  let text: String
+
+  private var scale = FormScale()
+
+  init(theme: ResolvedTheme, text: String) {
+    self.theme = theme
+    self.text = text
+  }
+
+  var body: some View {
+    let size = scale(theme.metrics.fields.hintFontSize)
+
+    HStack(alignment: .top, spacing: ResolvedTheme.Locked.gap) {
+      FormSymbol.image(.lock, size: scale(ResolvedTheme.Locked.iconSize))
+        .padding(.top, ResolvedTheme.Locked.iconLift)
+
+      Text(text)
+        .formText(
+          theme.body(size), size: size, color: theme.colors.textMuted,
+          lineHeight: theme.metrics.text.lineHeight
+        )
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .foregroundStyle(theme.colors.textMuted.color)
   }
 }
 

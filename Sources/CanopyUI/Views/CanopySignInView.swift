@@ -18,7 +18,7 @@ import SwiftUI
 public struct CanopySignInView: View {
   let start: CanopySignInStart
   let options: CanopySignInOptions
-  let appearance: CanopySignInAppearance
+  let appearance: CanopyFormAppearance
 
   @StateObject private var model: SignInModel
 
@@ -37,7 +37,7 @@ public struct CanopySignInView: View {
     client: CanopyDirectClient,
     start: CanopySignInStart = .signIn,
     options: CanopySignInOptions = CanopySignInOptions(),
-    appearance: CanopySignInAppearance = CanopySignInAppearance(),
+    appearance: CanopyFormAppearance = CanopyFormAppearance(),
     onOutcome: @escaping @MainActor (CanopySignInOutcome) -> Void
   ) {
     self.start = start

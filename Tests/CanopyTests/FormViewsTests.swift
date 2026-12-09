@@ -42,6 +42,48 @@ struct FormViewsTests {
     }
   }
 
+  @Test("the catalog builds every account form state, each named for its state and once")
+  func catalogBuildsEveryAccountState() throws {
+    let catalog = try CatalogCoverage.catalog()
+    let ids = catalog.accountEntries.map(\.id)
+
+    #expect(Set(ids).count == ids.count)
+    #expect(
+      catalog.accountGroups.map(\.id) == [
+        "account-security", "account-profile", "account-ended", "account-password",
+        "account-email", "account-email-code", "account-linked", "account-step-up",
+        "account-first-proof", "account-add-method", "account-add-totp", "account-add-key",
+        "account-codes", "account-confirm",
+      ])
+
+    for entry in catalog.accountEntries {
+      let name = FormCatalog.accountStateName(entry.state)
+
+      #expect(entry.id == name || entry.id.hasPrefix("\(name)~"), "\(entry.id) is not \(name)")
+      #expect(entry.content(entry.fields).heading != nil, "\(entry.id) has no heading")
+      #expect(!entry.words.get(.title).hasPrefix("authHosted."), "\(entry.id) has no words")
+    }
+
+    #if canImport(AppKit)
+      for entry in catalog.accountEntries {
+        for width in [CGFloat(375), CGFloat(catalog.theme.metrics.compact.breakpoint) + 100] {
+          let view = ScreenView(
+            content: entry.content(entry.fields), theme: catalog.theme,
+            appearance: CanopyFormAppearance(colorScheme: .dark),
+            fields: .constant(entry.fields), perform: { _ in }
+          )
+          .environment(\.layoutDirection, .rightToLeft)
+          let host = NSHostingView(rootView: view)
+
+          host.frame = CGRect(x: 0, y: 0, width: width, height: 800)
+          host.layoutSubtreeIfNeeded()
+
+          #expect(host.fittingSize.width >= 0)
+        }
+      }
+    #endif
+  }
+
   @Test("the catalog draws each state in the real screen view, in every look it switches to")
   func catalogDrawsEveryState() throws {
     #if canImport(AppKit)
@@ -55,7 +97,7 @@ struct FormViewsTests {
           for width in [CGFloat(375), CGFloat(theme.metrics.compact.breakpoint) + 100] {
             let view = ScreenView(
               content: entry.content(entry.fields), theme: theme,
-              appearance: CanopySignInAppearance(colorScheme: .dark),
+              appearance: CanopyFormAppearance(colorScheme: .dark),
               fields: .constant(entry.fields), perform: { _ in }
             )
             .environment(\.layoutDirection, .rightToLeft)
@@ -79,6 +121,7 @@ struct FormViewsTests {
       catalog.loads.map(\.id) == [
         "load/loading", "load/loading-plain", "load/failed", "load/failed-cancel",
         "load/failed-footer", "load/failed-plain", "load/failed-plain-cancel",
+        "load/account-failed", "load/account-failed-plain",
       ])
 
     for load in catalog.loads {
@@ -92,7 +135,9 @@ struct FormViewsTests {
       #expect((content.cancel != nil) == showsCancel)
 
       if !load.themed {
-        #expect(failure.message == FallbackWords.message)
+        #expect(
+          failure.message
+            == (load.id.contains("account") ? FallbackWords.accountMessage : FallbackWords.message))
       }
     }
 
@@ -127,6 +172,18 @@ struct FormViewsTests {
           collect(group.blocks)
         }
 
+        if case .section(let section) = block {
+          collect(section.blocks)
+        }
+
+        if case .fieldset(let fieldset) = block {
+          collect(fieldset.blocks)
+        }
+
+        if case .body(let blocks) = block {
+          collect(blocks)
+        }
+
         if case .pair(let first, let second) = block {
           collect([.signupField(first), .signupField(second)])
         }
@@ -143,6 +200,10 @@ struct FormViewsTests {
       }
     }
 
+    for entry in catalog.accountEntries {
+      collect(entry.content(entry.fields).sections.flatMap { $0 })
+    }
+
     #expect(kinds == Self.everyKind)
   }
 
@@ -151,7 +212,8 @@ struct FormViewsTests {
     "footnote",
     "paragraph", "copyBox", "codeGrid", "checkbox", "summary", "whoLine", "consent",
     "stepIndicator", "errorSummary", "signupField", "pair", "disclosure", "step", "notice",
-    "group",
+    "group", "section", "rows", "emptyState", "saveBar", "detail", "fieldset", "radios",
+    "choice", "hint", "body",
   ]
 
   private static func kind(_ block: Block) -> String {
@@ -180,6 +242,16 @@ struct FormViewsTests {
     case .step: "step"
     case .notice: "notice"
     case .group: "group"
+    case .section: "section"
+    case .rows: "rows"
+    case .emptyState: "emptyState"
+    case .saveBar: "saveBar"
+    case .detail: "detail"
+    case .fieldset: "fieldset"
+    case .radios: "radios"
+    case .choice: "choice"
+    case .hint: "hint"
+    case .body: "body"
     }
   }
 
@@ -450,7 +522,7 @@ struct FormViewsTests {
 
   @Test("every key edits its own value; a box to tick reads and writes its own")
   func fieldKeys() {
-    var fields = SignInFields()
+    var fields = FormFields()
     let texts: [FieldKey] = [
       .email, .password, .confirmPassword, .code, .firstName, .lastName, .factorLabel,
       .profile("company"),

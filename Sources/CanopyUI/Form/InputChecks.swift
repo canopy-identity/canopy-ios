@@ -59,7 +59,44 @@ struct InputRule: Equatable, Sendable {
   }
 }
 
-extension Screens {
+extension ScreenContent {
+  /// The inputs this screen draws in `action`'s form, with what `fields` holds for each, as the
+  /// web form's `field()` marks them: required unless optional or read-only, and an email field
+  /// takes an address. Only what is drawn is checked, as a code the screen does not show is not
+  /// required on the web.
+  func rules(for action: FormAction, _ fields: FormFields) -> [InputRule] {
+    let drawn: [FieldBlock] = sections.joined().flatMap { Self.inputs($0) }
+
+    return drawn.filter { $0.submit == action }.map { field in
+      let required = field.optional == nil && !field.readOnly
+
+      return InputRule(
+        key: field.key, value: fields[text: field.key], required: required,
+        email: field.role == .email)
+    }
+  }
+
+  private static func inputs(_ block: Block) -> [FieldBlock] {
+    switch block {
+    case .field(let field), .codeField(let field):
+      return [field]
+    case .section(let section):
+      return section.blocks.flatMap(inputs)
+    case .group(let group):
+      return group.blocks.flatMap(inputs)
+    case .fieldset(let fieldset):
+      return fieldset.blocks.flatMap(inputs)
+    case .disclosure(let disclosure):
+      return disclosure.blocks.flatMap(inputs)
+    case .body(let blocks):
+      return blocks.flatMap(inputs)
+    default:
+      return []
+    }
+  }
+}
+
+extension Describing {
   /// `content` with each input that stopped an action marked as the browser marks it, the
   /// first one focused. A field that already shows an error keeps it.
   func marked(_ content: ScreenContent, _ invalid: [InvalidInput]) -> ScreenContent {
@@ -106,6 +143,16 @@ extension Screens {
       group.blocks = group.blocks.map { mark($0, invalid) }
 
       return .group(group)
+    case .fieldset(var fieldset):
+      fieldset.blocks = fieldset.blocks.map { mark($0, invalid) }
+
+      return .fieldset(fieldset)
+    case .body(let blocks):
+      return .body(blocks.map { mark($0, invalid) })
+    case .section(var section):
+      section.blocks = section.blocks.map { mark($0, invalid) }
+
+      return .section(section)
     default:
       return block
     }
@@ -127,7 +174,8 @@ extension Screens {
   }
 
   private func mark(_ field: SignupFieldBlock, _ invalid: [InvalidInput]) -> SignupFieldBlock {
-    guard field.error == nil, let found = problem(field.key, submit: nil, invalid) else {
+    guard field.error == nil, !field.readOnly, let found = problem(field.key, submit: nil, invalid)
+    else {
       return field
     }
 

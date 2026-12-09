@@ -9,7 +9,8 @@
     var body: some View {
       if let recorded = try? FormCatalog.recorded(),
         let catalog = try? FormCatalog(
-          config: recorded.config, text: recorded.text, theme: recorded.theme),
+          config: recorded.config, text: recorded.text, theme: recorded.theme,
+          accountText: recorded.accountText),
         let entry = catalog.entry(id)
       {
         CatalogScreen(entry: entry, theme: catalog.theme, look: CatalogLook(dark: dark))

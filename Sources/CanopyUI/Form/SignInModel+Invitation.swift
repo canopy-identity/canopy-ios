@@ -163,7 +163,7 @@ extension SignInModel {
   /// A new person's inputs in the form's order, or a reset's: each name and answer the
   /// Environment asks where its list places them (the address is shown, not typed), and the new
   /// password twice where the list places the password, else last.
-  static func newPasswordRules(_ list: [SignupField], _ typed: SignInFields) -> [InputRule] {
+  static func newPasswordRules(_ list: [SignupField], _ typed: FormFields) -> [InputRule] {
     let passwords = [
       InputRule(key: .password, value: typed.password),
       InputRule(key: .confirmPassword, value: typed.confirmPassword),

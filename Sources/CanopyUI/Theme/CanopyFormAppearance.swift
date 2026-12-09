@@ -4,7 +4,7 @@ import SwiftUI
 /// is optional: one left `nil` keeps the Environment's. A color set replaces the Environment's in
 /// both the light and the dark look, unless it is a pair naming one for each. The values hold on
 /// every width, including the compact card a narrow screen draws.
-public struct CanopySignInAppearance: Sendable {
+public struct CanopyFormAppearance: Sendable {
   /// Forces the light or the dark look. `nil` follows the Environment's color scheme, and the
   /// device's appearance where the Environment follows the device.
   public var colorScheme: ColorScheme?

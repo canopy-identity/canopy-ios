@@ -10,7 +10,7 @@ import SwiftUI
 enum ThemeColor: Equatable, Sendable {
   /// A color the theme sent, as parsed.
   case hex(HexColor)
-  /// A color the app set in `CanopySignInAppearance`.
+  /// A color the app set in `CanopyFormAppearance`.
   case app(Color)
   /// A value the theme sent that is not a color; drawn as the platform's primary color, so
   /// nothing the form says goes unseen.
@@ -285,7 +285,7 @@ struct ResolvedTheme {
     theme: DirectAuthTheme,
     environmentScheme: ColorScheme,
     width: CGFloat,
-    appearance: CanopySignInAppearance = CanopySignInAppearance()
+    appearance: CanopyFormAppearance = CanopyFormAppearance()
   ) {
     let scheme =
       appearance.colorScheme ?? ResolvedTheme.scheme(theme.colorScheme, environmentScheme)

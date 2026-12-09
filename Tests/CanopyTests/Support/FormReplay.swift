@@ -351,6 +351,10 @@ final class FormReplay {
       $0["require_captcha_login"] = false
       $0["require_captcha_signup"] = false
       $0["mfa_trusted_device_days"] = 30
+      // A case recorded with a passkey ran in an Environment that runs one for a phone app.
+      $0["native_passkeys_available"] = (testCase["requires"]?.array ?? []).contains {
+        $0.string == "passkey"
+      }
       $0["signup_fields"] = [
         ["key": "first_name", "type": "built_in", "required": false],
         ["key": "last_name", "type": "built_in", "required": false],
@@ -539,7 +543,7 @@ final class FormReplay {
       }
 
       model.options.organization = args["organization"]?.string
-      model.fields = SignInFields(email: text("email"), password: text("password"))
+      model.fields = FormFields(email: text("email"), password: text("password"))
       await model.signInWithPassword()
     case "request_email_code":
       if case .login(let page)? = model.state?.page, page.view == .code, page.otpSent,
@@ -551,7 +555,7 @@ final class FormReplay {
       }
 
       model.showLogin(.code)
-      model.fields = SignInFields(email: text("email"))
+      model.fields = FormFields(email: text("email"))
       await model.requestCode()
     case "sign_in_with_email_code":
       guard case .login(let page)? = model.state?.page, page.otpSent,
@@ -568,7 +572,7 @@ final class FormReplay {
         model.open(.signUp)
       }
 
-      model.fields = SignInFields(
+      model.fields = FormFields(
         email: text("email"), password: text("password"), firstName: text("first_name"),
         lastName: text("last_name"), profile: typed(args["profile"]))
       await model.submitSignUp()

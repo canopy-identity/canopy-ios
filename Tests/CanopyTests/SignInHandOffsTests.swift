@@ -173,7 +173,7 @@ struct SignInHandOffsTests {
     await settle("offer started") { await calls.autoFill.waiting }
 
     calls.signInStep.withLock { $0 = Self.signedIn }
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
 
     let signIn = Task { await model.signInWithPassword() }
 
@@ -203,7 +203,7 @@ struct SignInHandOffsTests {
     await settle("offer started") { await calls.autoFill.waiting }
 
     calls.signInError.withLock { $0 = StubCalls.unreachable }
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
     await model.signInWithPassword()
 
     #expect(await calls.autoFill.cancelled == 1)
@@ -324,7 +324,7 @@ struct SignInHandOffsTests {
         challengeToken: "t", factors: ["webauthn", "totp"], expiresAt: "",
         identity: Self.identity)
     }
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
     await model.signInWithPassword()
     model.chooseFactor(.webauthn)
 
@@ -478,7 +478,7 @@ struct SignInHandOffsTests {
           totp: MfaEnrollmentTotp(otpauthURI: url.absoluteString, manualEntryKey: "ABC"),
           identity: Self.identity)
       }
-      model.fields = SignInFields(email: "ada@example.test", password: "secret")
+      model.fields = FormFields(email: "ada@example.test", password: "secret")
       await model.signInWithPassword()
 
       #expect(Self.offers(model, .openAuthenticator(url)))
@@ -510,7 +510,7 @@ struct SignInHandOffsTests {
     let words = try #require(model.words)
 
     calls.holdCaptcha.withLock { $0 = true }
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
 
     let signIn = Task { await model.signInWithPassword() }
 
@@ -533,7 +533,7 @@ struct SignInHandOffsTests {
     let calls = StubCalls()
     let model = await model(calls, autoFill: false)
 
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
     await model.signInWithPassword()
 
     #expect(calls.captchaTokens.current == ["sign_in -"])

@@ -16,7 +16,8 @@ enum CatalogCoverage {
 
     return try FormCatalog(
       config: data("get_config", "config-reads"), text: data("get_text", "config-reads"),
-      theme: data("get_theme", "config-theme-reads"))
+      theme: data("get_theme", "config-theme-reads"),
+      accountText: data("get_text", "config-reads-account"))
   }
 
   /// Every state name the catalog lists, without its variant.
@@ -25,8 +26,24 @@ enum CatalogCoverage {
       return []
     }
 
-    return Set(catalog.entries.map { String($0.id.split(separator: "~")[0]) })
+    return Set(
+      (catalog.entries.map(\.id) + catalog.accountEntries.map(\.id)).map {
+        String($0.split(separator: "~")[0])
+      })
   }()
+}
+
+extension AccountState {
+  /// This state, after checking the catalog lists a state of its name.
+  func inCatalog(sourceLocation: SourceLocation = #_sourceLocation) -> AccountState {
+    let name = FormCatalog.accountStateName(self)
+
+    #expect(
+      CatalogCoverage.names.contains(name), "the form catalog has no state \(name)",
+      sourceLocation: sourceLocation)
+
+    return self
+  }
 }
 
 extension SignInState {

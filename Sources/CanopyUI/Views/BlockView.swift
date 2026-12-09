@@ -4,7 +4,7 @@ import SwiftUI
 /// what Return does on each field, and what pressing a control asks for.
 struct BlockContext {
   let theme: ResolvedTheme
-  let fields: Binding<SignInFields>
+  let fields: Binding<FormFields>
   let focus: FocusState<FieldKey?>.Binding
   /// Where a screen reader is moved after an action, when not to a field.
   let spoken: AccessibilityFocusState<SpokenTarget?>.Binding
@@ -91,6 +91,26 @@ struct BlockView: View {
       StepBlockView(theme: theme, number: number, title: title)
     case .group(let group):
       GroupBlockView(group: group, context: context)
+    case .section(let section):
+      SectionBlockView(block: section, context: context)
+    case .rows(let rows):
+      RowsBlockView(theme: theme, block: rows, perform: context.perform)
+    case .emptyState(let empty):
+      EmptyStateBlockView(theme: theme, block: empty, perform: context.perform)
+    case .saveBar(let bar):
+      SaveBarBlockView(theme: theme, block: bar, perform: context.perform)
+    case .detail(let text):
+      DetailLineView(theme: theme, text: text)
+    case .fieldset(let fieldset):
+      FieldsetBlockView(block: fieldset, context: context)
+    case .radios(let radios):
+      RadioChoicesBlockView(theme: theme, block: radios, perform: context.perform)
+    case .choice(let choice):
+      ChoiceCardView(theme: theme, block: choice, perform: context.perform)
+    case .hint(let text):
+      HintLine(theme: theme, text: text)
+    case .body(let blocks):
+      BlockColumn(blocks: blocks, context: context)
     }
   }
 }
@@ -102,13 +122,18 @@ struct BlockView: View {
 struct SectionColumn: View {
   let sections: [[Block]]
   let context: BlockContext
+  /// The parts are sections standing straight on the card, each its own margin below the one
+  /// before (`.hp-section{margin-top:24px}`).
+  var onCard = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: .zero) {
       ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
-        BlockColumn(blocks: section, context: context)
+        BlockColumn(blocks: section, context: context, onCard: onCard)
           .padding(
-            .top, index == sections.startIndex ? .zero : SectionColumn.gap(context.theme))
+            .top,
+            index == sections.startIndex
+              ? .zero : onCard ? ResolvedTheme.Section.marginTop : SectionColumn.gap(context.theme))
       }
     }
     // Each part as tall as its blocks: spare height stays below the column, never shared out.
@@ -128,13 +153,19 @@ struct SectionColumn: View {
 struct BlockColumn: View {
   let blocks: [Block]
   let context: BlockContext
+  /// The column is a section standing straight on the card, whose own margin the part's gap
+  /// already is.
+  var onCard = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: .zero) {
       ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
         BlockView(block: block, context: context)
           .padding(
-            .top, index == blocks.startIndex ? .zero : BlockColumn.gap(before: block, context.theme)
+            .top,
+            index == blocks.startIndex
+              ? (onCard ? .zero : BlockColumn.lead(block))
+              : BlockColumn.gap(before: block, context.theme)
           )
       }
     }
@@ -142,15 +173,32 @@ struct BlockColumn: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  /// The space above `block` when another stands before it.
+  /// The space above `block` when another stands before it: the column's gap, and the margin
+  /// the stylesheet gives the block's kind on top of it.
   static func gap(before block: Block, _ theme: ResolvedTheme) -> CGFloat {
     let gap = CGFloat(theme.metrics.spacing.fieldGap)
 
     switch block {
     case .copyBox(let copy) where copy.label == nil:
       return gap + ResolvedTheme.Copy.lead
+    case .detail:
+      // `.hp-section__detail{margin-top:4px}`
+      return gap + ResolvedTheme.Section.detailGap
     default:
-      return gap
+      return gap + lead(block)
+    }
+  }
+
+  /// The margin a block's kind keeps above it even as a column's first block: a section's
+  /// (`.hp-section{margin-top:24px}`) and the save bar's (`.hp-save-bar{margin-top:24px}`).
+  static func lead(_ block: Block) -> CGFloat {
+    switch block {
+    case .section:
+      return ResolvedTheme.Section.marginTop
+    case .saveBar:
+      return ResolvedTheme.SaveBar.marginTop
+    default:
+      return .zero
     }
   }
 }

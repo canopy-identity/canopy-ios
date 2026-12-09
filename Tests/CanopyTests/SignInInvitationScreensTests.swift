@@ -31,7 +31,7 @@ struct SignInInvitationScreensTests {
     activity: FormAction? = nil
   ) throws -> ScreenContent {
     Screens(
-      flow: try flow(), fields: SignInFields(), activity: activity.map { Activity(action: $0) },
+      flow: try flow(), fields: FormFields(), activity: activity.map { Activity(action: $0) },
       signedInEmail: signedIn, now: now
     ).describe(SignInState(.acceptInvite(page), alert: alert).inCatalog())
   }

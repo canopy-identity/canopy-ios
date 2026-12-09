@@ -483,7 +483,7 @@ struct SignInModelTests {
     let model = model(calls)
 
     await model.load()
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
 
     let first = Task { await model.signInWithPassword() }
 
@@ -512,7 +512,7 @@ struct SignInModelTests {
 
     await model.load()
     calls.signInError.withLock { $0 = StubCalls.unreachable }
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
 
     let before = try #require(model.state)
 
@@ -877,7 +877,7 @@ struct SignInModelTests {
     let model = try await ready(calls)
 
     for typed in ["ada", "ada@", "@example.test", "ada @example.test"] {
-      model.fields = SignInFields(email: typed, password: "secret")
+      model.fields = FormFields(email: typed, password: "secret")
       await model.signInWithPassword()
 
       #expect(calls.counts.current.signIns == 0, "sent \(typed)")
@@ -892,7 +892,7 @@ struct SignInModelTests {
     let calls = StubCalls()
     let model = try await ready(calls)
 
-    model.fields = SignInFields(email: " ada@example.test ", password: "secret")
+    model.fields = FormFields(email: " ada@example.test ", password: "secret")
     await model.signInWithPassword()
 
     #expect(calls.counts.current.signIns == 1)
@@ -930,7 +930,7 @@ struct SignInModelTests {
     let model = try await ready(calls)
 
     await model.signInWithPassword()
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
     await model.signInWithPassword()
 
     #expect(model.state?.invalid == [])
@@ -1257,7 +1257,7 @@ struct SignInModelTests {
       })
 
     await model.load()
-    model.fields = SignInFields(email: "ada@example.test", password: "secret")
+    model.fields = FormFields(email: "ada@example.test", password: "secret")
     await model.signInWithPassword()
 
     return (model, calls)

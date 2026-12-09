@@ -48,6 +48,24 @@ struct Formats: Sendable {
     return formatter.string(from: date)
   }
 
+  /// A day as the account form shows it ("Dec 8, 2026"), the language's medium date in
+  /// `timeZone`, as the web form's `Intl.DateTimeFormat(language, { dateStyle: "medium" })`
+  /// writes it in the device's own zone. A value that is not such a time is shown as it came.
+  func mediumDate(_ value: String, timeZone: TimeZone = .current) -> String {
+    guard let date = Formats.parse(value) else {
+      return value
+    }
+
+    let formatter = DateFormatter()
+
+    formatter.locale = locale
+    formatter.timeZone = timeZone
+    formatter.dateStyle = .medium
+    formatter.timeStyle = .none
+
+    return formatter.string(from: date)
+  }
+
   /// An ISO 8601 time, with or without fractional seconds.
   static func parse(_ value: String) -> Date? {
     let precise = ISO8601DateFormatter()

@@ -265,4 +265,204 @@ extension ResolvedTheme {
     static let branchWidth: CGFloat = 1.4
     static let branchOpacity: Double = 0.7
   }
+
+  /// The way back above a change screen's heading. `.hp-back`
+  enum Back {
+    /// `.hp-back{gap:6px;margin-bottom:18px;font-size:14px;font-weight:600}`
+    static let gap: CGFloat = 6
+    static let marginBottom: CGFloat = 18
+    static let fontSize: CGFloat = 14
+    /// `.hp-back svg{width:16px}`
+    static let iconSize: CGFloat = 16
+  }
+
+  /// The tabs between sibling screens, beyond what the theme's `tabs` sizes. `.hp-tabs`, `.hp-tab`
+  enum Tabs {
+    /// `.hp-tabs+.hp-slot{margin-top:24px}`: the alert under the tabs.
+    static let alertGap: CGFloat = 24
+    /// `.hp-tab{gap:8px;padding:6px 12px}`
+    static let iconGap: CGFloat = 8
+    static let paddingBlock: CGFloat = 6
+    static let paddingInline: CGFloat = 12
+    /// `.hp-tab svg{width:16px}`
+    static let iconSize: CGFloat = 16
+    /// `.hp-tab[aria-current="page"]{box-shadow:0 1px 2px rgba(0,0,0,.08)}`: the blur is half of
+    /// CSS's, as SwiftUI takes it.
+    static let shadowY: CGFloat = 1
+    static let shadowRadius: CGFloat = 1
+    static let shadowOpacity: Double = 0.08
+  }
+
+  /// A titled section of a settings screen. `.hp-section`
+  enum Section {
+    /// `.hp-section{margin-top:24px;gap:8px}`
+    static let marginTop: CGFloat = 24
+    static let gap: CGFloat = 8
+    /// `.hp-section__head h2{gap:8px;font-size:13px;font-weight:700}`
+    static let titleGap: CGFloat = 8
+    static let titleFontSize: CGFloat = 13
+    /// `.hp-section__head h2 svg{width:15px}`
+    static let iconSize: CGFloat = 15
+    /// `.hp-section__detail{font-size:12px;line-height:1.5;margin-top:4px}`
+    static let detailFontSize: CGFloat = 12
+    static let detailLineHeight: Double = 1.5
+    static let detailGap: CGFloat = 4
+    /// `.hp-section__detail--inset{padding-inline-start:23px}`: in line with the title past its
+    /// icon.
+    static let detailInset: CGFloat = 23
+  }
+
+  /// A pill beside a title. `.hp-badge`
+  enum Badge {
+    /// `.hp-badge{font-size:12px;font-weight:600;padding:1px 8px}`
+    static let fontSize: CGFloat = 12
+    static let paddingBlock: CGFloat = 1
+    static let paddingInline: CGFloat = 8
+  }
+
+  /// Rows in one bordered list. `.hp-rows`, `.hp-row`, `.hp-rows__foot`
+  enum Rows {
+    /// `.hp-row{gap:8px 13px;padding:12px 14px 12px 16px}`
+    static let rowGap: CGFloat = 8
+    static let columnGap: CGFloat = 13
+    static let paddingBlock: CGFloat = 12
+    static let paddingTrailing: CGFloat = 14
+    static let paddingLeading: CGFloat = 16
+    /// `.hp-row__icon{width:34px;height:34px}`, `.hp-row__icon svg{width:17px}`
+    static let iconSize: CGFloat = 34
+    static let iconGlyph: CGFloat = 17
+    /// `.hp-row__title{gap:8px;font-size:13.5px;font-weight:600}`
+    static let titleGap: CGFloat = 8
+    static let titleFontSize: CGFloat = 13.5
+    /// `.hp-row__detail{margin-top:3px;font-size:11.5px;line-height:1.45}`
+    static let detailGap: CGFloat = 3
+    static let detailFontSize: CGFloat = 11.5
+    static let detailLineHeight: Double = 1.45
+    /// `.hp-row__link{padding:6px 8px;font-size:13.5px;font-weight:600}`
+    static let linkPaddingBlock: CGFloat = 6
+    static let linkPaddingInline: CGFloat = 8
+    static let linkFontSize: CGFloat = 13.5
+    /// `.hp-menu__toggle{width:32px;height:32px}`, `.hp-menu__toggle svg{width:18px}`
+    static let menuSize: CGFloat = 32
+    static let menuGlyph: CGFloat = 18
+    /// `.hp-rows__foot{gap:8px 12px;min-height:52px;padding:9px 12px 9px 16px}`
+    static let footRowGap: CGFloat = 8
+    static let footColumnGap: CGFloat = 12
+    static let footMinHeight: CGFloat = 52
+    static let footPaddingBlock: CGFloat = 9
+    static let footPaddingTrailing: CGFloat = 12
+    static let footPaddingLeading: CGFloat = 16
+    /// `@media (max-width:479px){.hp-rows__foot{padding:10px 12px}}`
+    static let narrowFootPaddingBlock: CGFloat = 10
+    static let narrowFootPaddingInline: CGFloat = 12
+    /// `.hp-rows__foot{background:color-mix(in srgb,var(--_hp-surface-2) 55%,var(--_hp-surface))}`
+    static let footPanelShare: Double = 0.55
+    /// `.hp-rows__note{font-size:12px;line-height:1.5}`
+    static let noteFontSize: CGFloat = 12
+    static let noteLineHeight: Double = 1.5
+    /// `.hp-rows__actions{gap:8px}`
+    static let actionsGap: CGFloat = 8
+    /// `@media (max-width:479px)`: under it the note hides and the actions run the full width.
+    static let narrowBelow: CGFloat = 480
+  }
+
+  /// A small button: a row's, a section's, the save bar's. `.hp-button--small`
+  enum SmallButton {
+    /// `.hp-button--small{min-height:36px;padding:6px 13px;font-size:14px}`
+    static let minHeight: CGFloat = 36
+    static let paddingBlock: CGFloat = 6
+    static let paddingInline: CGFloat = 13
+    static let fontSize: CGFloat = 14
+  }
+
+  /// An empty list's placeholder. `.hp-empty`
+  enum EmptyState {
+    /// `.hp-empty{gap:6px;padding:28px 16px}`
+    static let gap: CGFloat = 6
+    static let paddingBlock: CGFloat = 28
+    static let paddingInline: CGFloat = 16
+    /// `.hp-empty__icon{width:40px;height:40px;margin-bottom:4px}`, `svg{width:18px}`
+    static let iconSize: CGFloat = 40
+    static let iconGlyph: CGFloat = 18
+    static let iconGap: CGFloat = 4
+    /// `.hp-empty__title{font-size:13.5px;font-weight:600}`
+    static let titleFontSize: CGFloat = 13.5
+    /// `.hp-empty__detail{max-width:24rem;font-size:12px;line-height:1.5}`
+    static let detailMaxWidth: CGFloat = 384
+    static let detailFontSize: CGFloat = 12
+    static let detailLineHeight: Double = 1.5
+    /// `.hp-empty__actions{gap:8px;margin-top:8px}`
+    static let actionsGap: CGFloat = 8
+  }
+
+  /// The foot of a form that saves several fields at once. `.hp-save-bar`
+  enum SaveBar {
+    /// `.hp-save-bar{gap:8px 12px;margin-top:24px;min-height:54px;padding:9px 12px 9px 16px;font-size:14px}`
+    static let rowGap: CGFloat = 8
+    static let columnGap: CGFloat = 12
+    static let marginTop: CGFloat = 24
+    static let minHeight: CGFloat = 54
+    static let paddingBlock: CGFloat = 9
+    static let paddingTrailing: CGFloat = 12
+    static let paddingLeading: CGFloat = 16
+    static let fontSize: CGFloat = 14
+    /// `.hp-save-bar__note{gap:8px}`, `.hp-save-bar__note svg{width:17px}`
+    static let noteGap: CGFloat = 8
+    static let iconSize: CGFloat = 17
+    /// `.hp-save-bar--unsaved .hp-save-bar__note::before{width:8px;height:8px}`
+    static let dotSize: CGFloat = 8
+    /// `.hp-save-bar__actions{gap:8px}`
+    static let actionsGap: CGFloat = 8
+    /// `@media(max-width:420px){.hp-save-bar__actions{width:100%}}`
+    static let fullWidthBelow: CGFloat = 421
+  }
+
+  /// Controls under a legend, in a bordered panel. `.hp-fieldset`
+  enum Fieldset {
+    /// `.hp-fieldset{padding:16px;gap:14px}`
+    static let padding: CGFloat = 16
+    static let gap: CGFloat = 14
+    /// `.hp-fieldset legend{font-weight:650;font-size:14.5px;padding:0 6px;margin-inline-start:-6px}`:
+    /// the legend stands in the top border, which breaks for it.
+    static let legendFontSize: CGFloat = 14.5
+    static let legendPadding: CGFloat = 6
+  }
+
+  /// Several choices under one name. `.hp-choices`, `.hp-check`
+  enum Radios {
+    /// `.hp-choices{gap:10px}`
+    static let gap: CGFloat = 10
+    /// `.hp-check{gap:10px;font-size:14.5px}`
+    static let itemGap: CGFloat = 10
+    static let fontSize: CGFloat = 14.5
+    /// `.hp-check input{width:18px;height:18px;margin-top:2px}`
+    static let size: CGFloat = 18
+    static let lift: CGFloat = 2
+  }
+
+  /// A large choice that leads onward. `.hp-choice`
+  enum Choice {
+    /// `.hp-choice{gap:14px;padding:16px}`
+    static let gap: CGFloat = 14
+    static let padding: CGFloat = 16
+    /// `.hp-choice__icon{width:38px;height:38px}`, `.hp-choice__icon svg{width:19px}`
+    static let iconSize: CGFloat = 38
+    static let iconGlyph: CGFloat = 19
+    /// `.hp-choice__detail{font-size:14px;margin-top:2px}`
+    static let detailFontSize: CGFloat = 14
+    static let detailGap: CGFloat = 2
+    /// `.hp-choice__chevron{width:18px;height:18px;margin-top:10px}`
+    static let chevronSize: CGFloat = 18
+    static let chevronLift: CGFloat = 10
+  }
+
+  /// The line under a field the person may not change. `.hp-locked`
+  enum Locked {
+    /// `.hp-locked{gap:6px}`, `.hp-locked svg{width:15px;margin-top:2px}`
+    static let gap: CGFloat = 6
+    static let iconSize: CGFloat = 15
+    static let iconLift: CGFloat = 2
+    /// `.hp-check-wrap .hp-locked{padding-inline-start:28px}`
+    static let checkboxInset: CGFloat = 28
+  }
 }

@@ -23,6 +23,12 @@ struct FormPlatform: Equatable, Sendable {
     // A security key answers a second factor on iOS 15; a passkey in iCloud Keychain does not.
     return FormPlatform(passkeys: false, webAuthn: true)
   }
+
+  /// What the form may offer in the Environment `config` describes: no passkey or security key
+  /// prompt while it cannot run one for a phone app, as every such call is then refused.
+  func allowing(_ config: DirectAuthConfig) -> FormPlatform {
+    config.nativePasskeysAvailable ? self : FormPlatform(passkeys: false, webAuthn: false)
+  }
 }
 
 /// The ways in the sign-in screen can offer on this device, for this app.
@@ -108,7 +114,7 @@ struct SignInFlow: Sendable {
   init(config: DirectAuthConfig, words: Words, platform: FormPlatform, hasReturnURL: Bool) {
     self.config = config
     self.words = words
-    self.platform = platform
+    self.platform = platform.allowing(config)
     self.hasReturnURL = hasReturnURL
   }
 
@@ -117,7 +123,7 @@ struct SignInFlow: Sendable {
   /// Whether the sign-in screen offers a passkey: the Environment signs in with passkeys, its
   /// relying party names this app, and the device can use one.
   var passkeyOffered: Bool {
-    config.passkeyLoginEnabled && config.nativePasskeysAvailable && platform.passkeys
+    config.passkeyLoginEnabled && platform.passkeys
   }
 
   /// The ways in this device and app can offer.

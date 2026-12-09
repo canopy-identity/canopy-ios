@@ -13,7 +13,7 @@ struct FormStatusView: View {
 
   let status: Status
   let theme: DirectAuthTheme?
-  var appearance = CanopySignInAppearance()
+  var appearance = CanopyFormAppearance()
   let perform: (FormAction) -> Void
 
   @Environment(\.colorScheme) private var systemScheme
@@ -48,7 +48,7 @@ struct FormStatusView: View {
     case .failed(let failure, let showsCancel):
       ScreenView(
         content: failure.content(showsCancel: showsCancel), theme: theme, appearance: appearance,
-        fields: .constant(SignInFields()), perform: perform)
+        fields: .constant(FormFields()), perform: perform)
     }
   }
 

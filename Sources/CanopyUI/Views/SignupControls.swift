@@ -57,9 +57,18 @@ struct CheckboxBlockView: View {
         FieldErrorLine(theme: theme, text: error)
           .padding(.top, CGFloat(theme.metrics.fields.errorGap))
       }
+
+      if let locked = block.locked {
+        LockedLine(theme: theme, text: locked)
+          .padding(.top, CGFloat(theme.metrics.fields.hintGap))
+          .padding(.leading, ResolvedTheme.Locked.checkboxInset)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .opacity(block.disabled ? ResolvedTheme.Button.disabledOpacity : ResolvedTheme.opaque)
+    .opacity(
+      block.disabled && block.locked == nil
+        ? ResolvedTheme.Button.disabledOpacity : ResolvedTheme.opaque
+    )
     .modifier(CheckboxRefusal(theme: theme, refused: block.error != nil))
   }
 }
@@ -242,7 +251,8 @@ struct LongTextBlockView: View {
 
     FieldFrame(
       theme: theme, label: block.label, optional: block.optional, hint: block.hint,
-      error: block.error, note: block.note, count: count, perform: { _ in },
+      error: block.error, note: block.note, count: count, locked: block.locked,
+      perform: { _ in },
       box: {
         TextEditor(text: $text)
           .font(theme.body(size))
@@ -258,14 +268,15 @@ struct LongTextBlockView: View {
           // (`.hp-input textarea{min-height:100px}`).
           .frame(height: scale(ResolvedTheme.Field.longTextMinHeight))
           .focused(focus, equals: block.key)
-          .disabled(block.disabled)
+          .disabled(block.disabled || block.readOnly)
           .modifier(TextRole(role: block.role))
           .modifier(FieldWritingModifier(role: block.role, mono: false))
           .modifier(
             FieldBox(
               theme: theme,
               state: FieldBoxState(
-                focused: focus.wrappedValue == block.key, refused: block.error != nil),
+                focused: focus.wrappedValue == block.key, refused: block.error != nil,
+                readOnly: block.readOnly),
               minHeight: scale(ResolvedTheme.Field.longTextMinHeight))
           )
           .accessibilityLabel(block.accessibilityLabel)
@@ -280,7 +291,7 @@ struct LongTextBlockView: View {
 struct SignupFieldBlockView: View {
   let theme: ResolvedTheme
   let block: SignupFieldBlock
-  @Binding var fields: SignInFields
+  @Binding var fields: FormFields
   let focus: FocusState<FieldKey?>.Binding
   let onReturn: FieldReturn
   let perform: (FormAction) -> Void
@@ -289,17 +300,24 @@ struct SignupFieldBlockView: View {
     switch block.control {
     case .text, .number:
       TextFieldBlockView(
-        theme: theme, block: block.asField, text: $fields[text: block.key], focus: focus,
-        onReturn: onReturn, perform: perform)
+        theme: theme, block: block.asField, text: text, focus: focus, onReturn: onReturn,
+        perform: perform)
     case .longText:
-      LongTextBlockView(theme: theme, block: block, text: $fields[text: block.key], focus: focus)
+      LongTextBlockView(theme: theme, block: block, text: text, focus: focus)
     case .dropdown(let choices, let placeholder):
       ChoiceBlockView(
-        theme: theme, block: block, choices: choices, placeholder: placeholder,
-        value: $fields[text: block.key])
+        theme: theme, block: block, choices: choices, placeholder: placeholder, value: text)
     case .checkbox:
-      CheckboxBlockView(theme: theme, block: block.asCheckbox, checked: $fields[check: block.key])
+      CheckboxBlockView(
+        theme: theme, block: block.asCheckbox,
+        checked: block.readOnly
+          ? .constant(block.shown == FormFields.ticked) : $fields[check: block.key])
     }
+  }
+
+  /// What the control edits; a read-only field shows its value and takes nothing.
+  private var text: Binding<String> {
+    block.readOnly ? .constant(block.shown ?? "") : $fields[text: block.key]
   }
 }
 
@@ -308,15 +326,15 @@ extension SignupFieldBlock {
   var asField: FieldBlock {
     FieldBlock(
       key: key, role: role, label: label, hint: hint, note: note, error: error, optional: optional,
-      disabled: disabled, count: count, accessibilityLabel: accessibilityLabel,
-      accessibilityHint: accessibilityHint)
+      readOnly: readOnly, disabled: disabled, maxLength: maxLength, count: count, locked: locked,
+      accessibilityLabel: accessibilityLabel, accessibilityHint: accessibilityHint)
   }
 
   /// The checkbox a box to tick is drawn as.
   var asCheckbox: CheckboxBlock {
     CheckboxBlock(
       key: key, label: label, hint: hint, error: error, optional: optional, required: required,
-      disabled: disabled, accessibilityLabel: accessibilityLabel,
+      disabled: disabled || readOnly, locked: locked, accessibilityLabel: accessibilityLabel,
       accessibilityHint: accessibilityHint)
   }
 }

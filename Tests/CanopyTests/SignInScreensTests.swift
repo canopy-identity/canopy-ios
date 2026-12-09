@@ -56,7 +56,7 @@ struct SignInScreensTests {
   private static var google: [String: Any] { provider("google", "google", "Google") }
 
   private static func draw(
-    _ state: SignInState, _ flow: SignInFlow, fields: SignInFields = SignInFields(),
+    _ state: SignInState, _ flow: SignInFlow, fields: FormFields = FormFields(),
     activity: FormAction? = nil, cancel: Bool = false
   ) throws -> ScreenContent {
     Screens(
@@ -328,7 +328,7 @@ struct SignInScreensTests {
   @Test("organization narrowing: the ways it rules out are hidden")
   func narrowingHidesOtherWays() throws {
     let flow = try Self.flow(code: true, sso: true, providers: [Self.google])
-    let screens = Screens(flow: flow, fields: SignInFields(email: Self.email))
+    let screens = Screens(flow: flow, fields: FormFields(email: Self.email))
     let outcome = try #require(
       screens.applyAllowedMethods(
         try FormFixtures.route(["sso_available": false, "allowed_methods": ["password"]]),
@@ -347,7 +347,7 @@ struct SignInScreensTests {
   @Test("organization narrowing: the way on screen ruled out says so and offers a different email")
   func narrowingRulesOutShownWay() throws {
     let flow = try Self.flow(code: true)
-    let screens = Screens(flow: flow, fields: SignInFields(email: Self.email))
+    let screens = Screens(flow: flow, fields: FormFields(email: Self.email))
     let outcome = try #require(
       screens.applyAllowedMethods(
         try FormFixtures.route(["sso_available": false, "allowed_methods": ["email_otp"]]),
@@ -377,7 +377,7 @@ struct SignInScreensTests {
   @Test("organization narrowing: single sign-on only opens its view with the email filled")
   func narrowingSsoOnly() throws {
     let flow = try Self.flow(code: true, sso: true)
-    let screens = Screens(flow: flow, fields: SignInFields(email: Self.email))
+    let screens = Screens(flow: flow, fields: FormFields(email: Self.email))
     let outcome = try #require(
       screens.applyAllowedMethods(
         try FormFixtures.route([
@@ -440,7 +440,7 @@ struct SignInScreensTests {
   func passwordTyped() throws {
     let flow = try Self.flow()
     let content = try Self.draw(
-      flow.opening(.signIn), flow, fields: SignInFields(email: Self.email, password: "secret"))
+      flow.opening(.signIn), flow, fields: FormFields(email: Self.email, password: "secret"))
 
     #expect(content.focus == .field(.password))
   }
@@ -554,7 +554,7 @@ struct SignInScreensTests {
   func codeTyped() throws {
     let flow = try Self.flow(password: false, code: true)
     let content = try Self.draw(
-      Self.codeSent, flow, fields: SignInFields(email: Self.email, code: "123456"))
+      Self.codeSent, flow, fields: FormFields(email: Self.email, code: "123456"))
 
     #expect(try Self.field(content, .code).submit == .submitCode)
     #expect(Self.buttons(content).allSatisfy { !$0.busy && !$0.disabled })
@@ -945,7 +945,7 @@ struct SignInScreensTests {
   @Test("sign up, each control empty or filled: the screen is the same, the values stay typed")
   func signUpFilled() throws {
     let flow = try Self.flow(fields: Self.everyKind)
-    let filled = SignInFields(
+    let filled = FormFields(
       email: Self.email, password: "secret", firstName: "Ada", lastName: "Lovelace",
       profile: [
         "company": "Analytical", "about": "Notes", "team": "eng", "seats": "3", "terms": "true",
@@ -1244,7 +1244,7 @@ struct SignInScreensTests {
     let empty = try Self.draw(Self.resetCode(), flow)
     let typed = try Self.draw(
       Self.resetCode(), flow,
-      fields: SignInFields(email: Self.email, password: "new-secret", code: "123456"))
+      fields: FormFields(email: Self.email, password: "new-secret", code: "123456"))
 
     #expect(empty == typed)
     #expect(empty.focus == .field(.code))

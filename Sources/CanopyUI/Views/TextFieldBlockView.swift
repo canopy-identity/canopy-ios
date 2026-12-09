@@ -57,7 +57,8 @@ struct TextFieldBlockView: View {
   var body: some View {
     FieldFrame(
       theme: theme, label: block.label, optional: block.optional, hint: block.hint,
-      error: block.error, note: block.note, under: block.under, perform: perform
+      error: block.error, note: block.note, locked: block.locked, under: block.under,
+      perform: perform
     ) {
       HStack(spacing: .zero) {
         control

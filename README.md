@@ -219,12 +219,41 @@ present(form, animated: true)
 
 - **Where it opens.** `start` is `.signIn`, `.signUp`, or `.link(url)` for an email verification, password reset or invitation link the app was opened with. Changing it starts the form over there.
 - **Options.** `CanopySignInOptions` sets the `language` (else the device's first language the Environment offers, else its default), the `organization` to sign straight into, the `returnURL` for single sign-on and social sign-in, `showsCancel` to draw a Cancel control for a sheet, and `onScreenChange`, called with each `CanopySignInScreen` the form moves to.
-- **Appearance.** The form wears the Environment's branding. `CanopySignInAppearance` lays the app's own values over it: `colorScheme` to force the light or dark look, `accent`, `buttonText`, `background`, `surface` and `text` as `CanopyColorPair`s, `controlRadius` and `cardRadius`, `headingFontFamily` and `bodyFontFamily` (families the app bundles), and a `logo`.
+- **Appearance.** The form wears the Environment's branding. `CanopyFormAppearance` lays the app's own values over it: `colorScheme` to force the light or dark look, `accent`, `buttonText`, `background`, `surface` and `text` as `CanopyColorPair`s, `controlRadius` and `cardRadius`, `headingFontFamily` and `bodyFontFamily` (families the app bundles), and a `logo`.
 - **The outcome.** `onOutcome` is called on the main actor with `.signedIn(identity:mfaEnrollmentPending:)` once a session is open, `.cancelled` when the person presses Cancel, or `.failed(error)` when the form could not load its configuration, wording or look; it then shows a way to try again. Every other refusal stays inside the form. The session is the client's, kept as for any other sign-in.
 - **What it reads from the Environment.** `getConfig()` for the ways in, the sign-up fields, the languages and whether a CAPTCHA is required, which the form solves on the device before each request that needs one; `getText` for the wording, with right-to-left languages drawn mirrored; and `getTheme()` for the colors, fonts, corner radius and logo. Changing any of them in the Developer Console changes the form with no app release.
 - **Single sign-on and social sign-in.** These open the system browser sheet and need `returnURL`: one of the Environment's SSO return URLs, such as `com.example.app:/sso`. Without it the form leaves those buttons out, and a debug build stops on an assertion naming `CanopySignInOptions.returnURL`. Closing the sheet returns to the same screen.
 - **Passkeys.** The form offers a passkey button, and the person's passkeys above the keyboard of the email field, when the Environment signs in with passkeys, `nativePasskeysAvailable` is `true` and the device runs iOS 16 or later; the app needs the Associated Domains entry described under [Direct API](#direct-api). A second factor and setting one up take a security key on iOS 15 too.
 - **Under the card.** The support, terms and privacy links the branding sets (`supportURL`, `termsURL`, `privacyURL`) are drawn under the form as on the hosted pages, each opening in the browser or in Mail, followed by the attribution mark while `attribution` is `true`. The branding's notice and footer content (`noticeHtml`, `footerHtml`) alone are not drawn: put what they say in your own screen around the form.
+
+## Account form
+
+`CanopyAccountView` is the account form from the same library: the person's security settings and profile, drawn like the sign-in form for the person signed in on a `CanopyDirectClient`. It covers what the hosted account pages do in an app: changing the password or setting a first one, changing the address with the code emailed to it, adding and removing a passkey to sign in with, second factors (an authenticator app, a security key) and new recovery codes, linking and unlinking social accounts, the sessions and trusted devices, and the profile with the Environment's own fields.
+
+```swift
+struct AccountScreen: View {
+  let client: CanopyDirectClient
+
+  var body: some View {
+    CanopyAccountView(
+      client: client, options: CanopyAccountOptions(returnURL: URL(string: "com.example.app:/sso"))
+    ) { _ in
+      // The session ended: show sign-in.
+    }
+  }
+}
+```
+
+In a UIKit app, `CanopyAccountViewController` is the same form in a hosting controller. Like the sign-in form it fills the space it is given, scrolls, and never dismisses itself.
+
+- **Options.** `CanopyAccountOptions` sets the `language`, the `initialScreen` (`.security` or `.profile`), the `returnURL` linking a social account comes back to, and `onScreenChange`, called with each `CanopyAccountScreen` the form moves to. Without `returnURL` no provider is offered to link.
+- **The outcome.** `onOutcome` is called once, on the main actor, with `.sessionEnded` when there is no session to show or it ends while the form is open, and `.signedOutEverywhere` when the person signs out everywhere with this device included. The form then shows that it stopped and goes nowhere. Every refusal, a lost connection included, stays inside the form.
+- **Proving it's you.** A sensitive change asks first, as on the hosted pages: a second factor the person holds (a passkey through the system's prompt, a code from the authenticator app or a recovery code), else the current password, else a code emailed to their address. The proof is kept for the changes that follow and dropped when the form leaves the screen.
+- **Passkeys and security keys.** Adding a passkey to sign in with is offered only while `nativePasskeysAvailable` is `true` and the device runs iOS 16 or later; a security key works on iOS 15 too. The app needs the Associated Domains entry described under [Direct API](#direct-api).
+- **An authenticator app.** Setting one up opens the authenticator app on this device with its `otpauth://` link, or gives the key to copy into it; there is no QR code to scan on the phone that would read it.
+- **Recovery codes.** New codes are shown once, with Copy and the share sheet, and the form moves on only when the person ticks that they saved them.
+- **Profile saves.** A save sends the version the profile was read at, so a profile changed elsewhere in the meantime is said rather than overwritten.
+- **What it reads from the Environment.** `getConfig()`, `getText(form: .account)` for the account form's wording, and `getTheme()`, as the sign-in form does; `CanopyFormAppearance` lays the app's own values over the look.
 
 ## Permissions
 
@@ -249,6 +278,10 @@ let answers = try await canopy.checkPermissions(checks)
 ```
 
 These checks decide what a screen shows. Your API still verifies the access token and authorizes every request it receives.
+
+## The device the session names
+
+Every request the SDK makes carries a `User-Agent` naming the app, the device and the SDK: `<app name>/<app version> (<device>; <system> <system version>) Canopy-iOS/<SDK version>`, such as `FieldNotes/2.4 (iPhone; iOS 18.2) Canopy-iOS/0.3.0`. The app's name is its display name, else its bundle name, else its bundle identifier, with spaces and anything an HTTP header cannot hold left out. Canopy records it on the sessions and remembered devices `CanopyDirectClient` signs in, so the account form, the hosted account pages and your own lists of sessions name the phone's own session ("iOS", on a phone's icon) rather than an unknown device.
 
 ## Errors
 

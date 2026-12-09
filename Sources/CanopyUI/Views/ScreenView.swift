@@ -13,8 +13,8 @@ import SwiftUI
 struct ScreenView: View {
   let content: ScreenContent
   let theme: DirectAuthTheme
-  var appearance = CanopySignInAppearance()
-  @Binding var fields: SignInFields
+  var appearance = CanopyFormAppearance()
+  @Binding var fields: FormFields
   /// Changes each time the person did something the screen answered: focus moves then.
   var focusRequest = 0
   let perform: (FormAction) -> Void
@@ -58,7 +58,7 @@ struct FixedScheme: ViewModifier {
 
   /// The look the theme or the app fixes, or `nil` where the form follows the device.
   static func scheme(
-    theme: DirectAuthTheme, appearance: CanopySignInAppearance, system: ColorScheme
+    theme: DirectAuthTheme, appearance: CanopyFormAppearance, system: ColorScheme
   ) -> ColorScheme? {
     if let scheme = appearance.colorScheme {
       return scheme
@@ -169,7 +169,7 @@ enum SpokenTarget: Hashable {
 private struct ScreenBody: View {
   let content: ScreenContent
   let theme: ResolvedTheme
-  @Binding var fields: SignInFields
+  @Binding var fields: FormFields
   let focusRequest: Int
   let size: CGSize
   let topInset: CGFloat
@@ -247,7 +247,9 @@ private struct ScreenBody: View {
         FormFooterView(theme: theme, footer: footer)
       }
     }
-    .frame(maxWidth: theme.isCompact ? .infinity : card.maxWidth)
+    .frame(
+      maxWidth: theme.isCompact ? .infinity : content.wide ? card.wideMaxWidth : card.maxWidth
+    )
     .padding(.top, card.pagePaddingTop)
     .padding(.bottom, card.pagePaddingBottom)
     .padding(.horizontal, card.pagePaddingInline)
@@ -268,15 +270,25 @@ private struct ScreenBody: View {
             .padding(.bottom, ResolvedTheme.Progress.marginBottom)
         }
 
+        if let back = content.back {
+          BackLinkView(theme: theme, link: back, perform: context.perform)
+            .padding(.bottom, ResolvedTheme.Back.marginBottom)
+        }
+
         ScreenHead(theme: theme, content: content, spoken: $spoken)
+
+        if let tabs = content.tabs {
+          TabsBlockView(theme: theme, block: tabs, perform: context.perform)
+            .padding(.top, hasHead ? CGFloat(theme.metrics.tabs.marginTop) : .zero)
+        }
 
         if let alert = content.alert {
           AlertBlockView(theme: theme, message: alert)
-            .padding(.top, hasHead ? CGFloat(theme.metrics.spacing.alertGap) : .zero)
+            .padding(.top, alertGap)
         }
 
         if !sections.isEmpty {
-          SectionColumn(sections: sections, context: context)
+          SectionColumn(sections: sections, context: context, onCard: content.sectionsOnCard)
             .padding(.top, bodyGap)
         }
       }
@@ -285,19 +297,36 @@ private struct ScreenBody: View {
 
   private var hasHead: Bool {
     content.heading != nil || content.subtitle != nil || content.mark != nil
-      || content.context != nil || content.progress != nil || BrandMark.shows(theme)
+      || content.context != nil || content.progress != nil || content.back != nil
+      || BrandMark.shows(theme)
   }
 
-  /// The space above the first part: under the alert (`.hp-slot+.hp-body{margin-top:18px}`),
-  /// or under the head (`.hp-body{margin-top:24px}`), or none on a screen with neither.
+  /// The space above the alert: under the tabs (`.hp-tabs+.hp-slot{margin-top:24px}`), or under
+  /// the head (`.hp-slot{margin-top:22px}`), or none on a screen with neither.
+  private var alertGap: CGFloat {
+    if content.tabs != nil {
+      return ResolvedTheme.Tabs.alertGap
+    }
+
+    return hasHead ? CGFloat(theme.metrics.spacing.alertGap) : .zero
+  }
+
+  /// The space above the first part: a section standing on the card keeps its own margin
+  /// (`.hp-section{margin-top:24px}`); a form stands under the alert
+  /// (`.hp-slot+.hp-body{margin-top:18px}`), or under the head or the tabs
+  /// (`.hp-body{margin-top:24px}`), or at the top of a screen with neither.
   private var bodyGap: CGFloat {
     let spacing = theme.metrics.spacing
+
+    if content.sectionsOnCard {
+      return ResolvedTheme.Section.marginTop
+    }
 
     if content.alert != nil {
       return CGFloat(spacing.alertBodyGap)
     }
 
-    return hasHead ? CGFloat(spacing.bodyGap) : .zero
+    return hasHead || content.tabs != nil ? CGFloat(spacing.bodyGap) : .zero
   }
 
   private var sections: [[Block]] {
@@ -385,10 +414,17 @@ private struct ScreenHead: View {
     self.spoken = spoken
   }
 
+  /// A wide screen's head stands at the start, but an outcome's, with its mark, stays centred
+  /// (`.hp-col--wide .hp-head{align-items:flex-start}`, `.hp-col--wide .hp-head--outcome`).
+  private var leading: Bool {
+    content.wide && content.mark == nil
+  }
+
   var body: some View {
     let heading = theme.metrics.heading
+    let alignment: TextAlignment = leading ? .leading : .center
 
-    VStack(spacing: .zero) {
+    VStack(alignment: leading ? .leading : .center, spacing: .zero) {
       if let mark = content.mark {
         ScreenMarkView(theme: theme, mark: mark)
           .padding(.bottom, CGFloat(heading.markGap))
@@ -407,7 +443,7 @@ private struct ScreenHead: View {
           .tracking(size * CGFloat(heading.letterSpacing))
           .lineSpacing(ResolvedTheme.lineSpacing(size: size, lineHeight: heading.lineHeight))
           .foregroundStyle(theme.colors.text.color)
-          .multilineTextAlignment(.center)
+          .multilineTextAlignment(alignment)
           .fixedSize(horizontal: false, vertical: true)
           .accessibilityAddTraits(.isHeader)
           .accessibilityFocused(spoken, equals: .heading)
@@ -421,12 +457,12 @@ private struct ScreenHead: View {
             theme.body(size), size: size, color: theme.colors.textMuted,
             lineHeight: theme.metrics.text.lineHeight
           )
-          .multilineTextAlignment(.center)
+          .multilineTextAlignment(alignment)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.top, content.heading == nil ? .zero : CGFloat(heading.subtitleGap))
       }
     }
-    .frame(maxWidth: .infinity)
+    .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
   }
 }
 

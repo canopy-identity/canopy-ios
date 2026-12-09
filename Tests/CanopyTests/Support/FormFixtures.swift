@@ -153,6 +153,33 @@ enum FormFixtures {
     (["T(\(key.rawValue))"] + values).joined(separator: " ")
   }
 
+  /// The account form's words in the Environment's default language, as `get_text` answered
+  /// a read naming the account form.
+  static func accountText() throws -> DirectAuthText {
+    try decode(recordedAnswer("get_text", inCase: "config-reads-account"))
+  }
+
+  /// The account form's stand-in words: the sign-in form's stand-in, with every key the account
+  /// form reads of its own answering `T(key)` and the placeholders its English fills.
+  static func accountStandInText(adding extra: [String: String] = [:]) throws -> DirectAuthText {
+    let english = try accountText().texts
+    var texts: [String: String] = [:]
+
+    for key in AccountWordingKey.allCases {
+      let names = placeholders(in: english[key.rawValue] ?? "")
+
+      texts[key.rawValue] = (["T(\(key.rawValue))"] + names.map { "{{\($0)}}" }).joined(
+        separator: " ")
+    }
+
+    return try standInText(adding: texts.merging(extra) { $1 })
+  }
+
+  /// What `accountStandInText` answers for `key`, with `values` filled in.
+  static func said(_ key: AccountWordingKey, _ values: String...) -> String {
+    (["T(\(key.rawValue))"] + values).joined(separator: " ")
+  }
+
   /// The names `text` fills, `{{name}}` or a plural form's, in order and once each.
   private static func placeholders(in text: String) -> [String] {
     guard

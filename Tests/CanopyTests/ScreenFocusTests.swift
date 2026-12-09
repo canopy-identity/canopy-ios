@@ -27,7 +27,7 @@ struct ScreenFocusTests {
 
   /// The focus `page` is drawn with; a state the catalog holds is checked against it.
   private static func focus(
-    _ page: SignInPage, typed: SignInFields = SignInFields(), catalogued: Bool = true
+    _ page: SignInPage, typed: FormFields = FormFields(), catalogued: Bool = true
   ) throws -> FocusTarget? {
     let state = SignInState(page)
 
@@ -39,7 +39,7 @@ struct ScreenFocusTests {
   func password() throws {
     #expect(try Self.focus(.login(LoginPage(view: .password))) == .field(.email))
     #expect(
-      try Self.focus(.login(LoginPage(view: .password)), typed: SignInFields(email: Self.email))
+      try Self.focus(.login(LoginPage(view: .password)), typed: FormFields(email: Self.email))
         == .field(.password))
   }
 
@@ -99,7 +99,7 @@ struct ScreenFocusTests {
 
   /// The screen `page` draws, as the view is given it.
   private static func content(_ page: SignInPage) throws -> ScreenContent {
-    Screens(flow: try flow(), fields: SignInFields(), showsCancel: false)
+    Screens(flow: try flow(), fields: FormFields(), showsCancel: false)
       .describe(SignInState(page))
   }
 
