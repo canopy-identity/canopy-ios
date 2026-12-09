@@ -30,18 +30,19 @@ struct AccountScreensTests {
 
   private static func screens(
     _ config: DirectAuthConfig, fields: FormFields = FormFields(), activity: FormAction? = nil,
-    passkeys: Bool = true, returnURL: Bool = true
+    passkeys: Bool = true, webAuthn: Bool = true, returnURL: Bool = true
   ) throws -> AccountScreens {
     AccountScreens(
       config: config, words: Words(try FormFixtures.accountStandInText()), fields: fields,
       activity: activity.map { Activity(action: $0) },
-      platform: FormPlatform(passkeys: passkeys, webAuthn: true), hasReturnURL: returnURL,
+      platform: FormPlatform(passkeys: passkeys, webAuthn: webAuthn), hasReturnURL: returnURL,
       timeZone: utc)
   }
 
   private static func draw(
     _ state: AccountState, config: DirectAuthConfig? = nil, fields: FormFields? = nil,
-    activity: FormAction? = nil, passkeys: Bool = true, returnURL: Bool = true
+    activity: FormAction? = nil, passkeys: Bool = true, webAuthn: Bool = true,
+    returnURL: Bool = true
   ) throws -> ScreenContent {
     let config = try config ?? Self.config()
     var typed = fields ?? FormFields()
@@ -54,7 +55,8 @@ struct AccountScreensTests {
     }
 
     return try screens(
-      config, fields: typed, activity: activity, passkeys: passkeys, returnURL: returnURL
+      config, fields: typed, activity: activity, passkeys: passkeys, webAuthn: webAuthn,
+      returnURL: returnURL
     ).describe(state.inCatalog())
   }
 
@@ -300,6 +302,42 @@ struct AccountScreensTests {
               label: said(.twoStepSetUpFirst), action: .openChange(.addSecondFactor),
               style: .primary, icon: .plus)))
       ])
+  }
+
+  @Test("a security key this device cannot use is the only method: nothing offers to add one")
+  func twoStepKeyUnusable() throws {
+    var off = try AccountSamples.plain()
+    var on = try AccountSamples.full()
+
+    off.security = try AccountSamples.security { $0["second_factor_kinds"] = ["webauthn"] }
+    on.security = try AccountSamples.security {
+      $0["two_step_enabled"] = true
+      $0["second_factor_kinds"] = ["webauthn"]
+    }
+
+    let empty = try #require(
+      Self.sections(try Self.draw(AccountState(.security(off)), webAuthn: false)).dropFirst()
+        .first)
+    let listed = try #require(
+      Self.sections(try Self.draw(AccountState(.security(on)), webAuthn: false)).dropFirst()
+        .first)
+
+    #expect(
+      empty.blocks == [
+        .emptyState(
+          EmptyStateBlock(
+            icon: .key, title: said(.twoStepEmptyTitle), detail: said(.twoStepEmptyDetail),
+            action: nil))
+      ])
+    #expect(try #require(Self.rows(listed)).footer?.actions == [])
+
+    // An authenticator app is still offered, so Add method stays.
+    let both = try #require(
+      Self.sections(
+        try Self.draw(AccountState(.security(AccountSamples.full())), webAuthn: false)
+      ).dropFirst().first)
+
+    #expect(try #require(Self.rows(both)).footer?.actions.map(\.label) == [said(.twoStepAddMethod)])
   }
 
   @Test("two-step verification is left out when it is off and cannot be set up")

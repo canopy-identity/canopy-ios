@@ -261,7 +261,7 @@ struct RowsBlockView: View {
             color: theme.colors.line)
       }
 
-      if let footer = block.footer {
+      if let footer = block.footer, RowsFooterView.drawn(footer, width: theme.width) {
         RowsFooterView(theme: theme, footer: footer, perform: perform)
           .formRule(.top, width: ResolvedTheme.hairline, color: theme.colors.line)
       }
@@ -449,6 +449,12 @@ struct RowsFooterView: View {
 
   private var narrow: Bool {
     theme.width < ResolvedTheme.Rows.narrowBelow
+  }
+
+  /// Whether a footer is drawn at all at `width`: on a narrow screen the note hides, so a footer
+  /// with no buttons would be an empty band, and is left out with its rule.
+  static func drawn(_ footer: RowsFooter, width: CGFloat) -> Bool {
+    !footer.actions.isEmpty || width >= ResolvedTheme.Rows.narrowBelow
   }
 
   var body: some View {

@@ -175,10 +175,8 @@ enum AccountWordingKey: String, CaseIterable, Sendable {
   // MARK: The address
 
   case emailPageTitle = "authHosted.mfaManage.email.page_title"
-  case emailSubtitle = "authHosted.mfaManage.email.subtitle"
   case emailNewLabel = "authHosted.mfaManage.email.new_label"
   case emailPasswordLabel = "authHosted.mfaManage.email.password_label"
-  case emailSubmit = "authHosted.mfaManage.email.submit"
 
   // MARK: Linking and unlinking
 
@@ -292,9 +290,11 @@ enum AccountWordingKey: String, CaseIterable, Sendable {
   case confirmRevokeAllDevicesBody = "authHosted.mfaManage.confirm.revoke_all_devices.body"
   case confirmRevokeAllDevicesSubmit = "authHosted.mfaManage.confirm.revoke_all_devices.submit"
 
-  // MARK: The new address's code
+  // MARK: The new address and its code
 
   case formEmailChangeHeading = "authHosted.formEmailChange.heading"
+  case formEmailChangeSubtitle = "authHosted.formEmailChange.subtitle"
+  case formEmailChangeSend = "authHosted.formEmailChange.send"
   case formEmailChangeCodeBody = "authHosted.formEmailChange.codeBody"
   case formEmailChangeCodeLabel = "authHosted.formEmailChange.codeLabel"
   case formEmailChangeConfirm = "authHosted.formEmailChange.confirm"

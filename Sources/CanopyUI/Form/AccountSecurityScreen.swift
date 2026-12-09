@@ -125,9 +125,10 @@ extension AccountScreens {
       return .emptyState(
         EmptyStateBlock(
           icon: .key, title: m(.twoStepEmptyTitle), detail: m(.twoStepEmptyDetail),
-          action: SectionButton(
-            label: m(.twoStepSetUpFirst), action: .openChange(.addSecondFactor),
-            style: .primary, icon: .plus)))
+          action: canAddMethod(security)
+            ? SectionButton(
+              label: m(.twoStepSetUpFirst), action: .openChange(.addSecondFactor),
+              style: .primary, icon: .plus) : nil))
     }
 
     var rows = secondFactors.map { factor in
@@ -157,7 +158,7 @@ extension AccountScreens {
         rows: rows,
         footer: RowsFooter(
           note: notes,
-          actions: security.canAddSecondFactor
+          actions: canAddMethod(security)
             ? [
               SectionButton(
                 label: m(.twoStepAddMethod), action: .openChange(.addSecondFactor),

@@ -107,6 +107,48 @@ struct FormViewsTests {
     }
   }
 
+  @Test("a list footer with no buttons is left out on a phone, where its note hides")
+  func noteOnlyFooter() throws {
+    let narrow = ResolvedTheme.Rows.narrowBelow - 1
+    let wide = ResolvedTheme.Rows.narrowBelow
+    let note = RowsFooter(note: [NoteRun(text: "2 methods", bold: false)], actions: [])
+    let button = RowsFooter(
+      note: note.note,
+      actions: [
+        SectionButton(
+          label: "Add method", action: .openChange(.addSecondFactor), style: .secondary,
+          icon: .plus)
+      ])
+
+    #expect(!RowsFooterView.drawn(note, width: narrow))
+    #expect(RowsFooterView.drawn(note, width: wide))
+    #expect(RowsFooterView.drawn(button, width: narrow))
+
+    // The catalog states whose list ends in a footer holding only its note.
+    let catalog = try CatalogCoverage.catalog()
+
+    for id in [
+      "account-security/two-step-on", "account-security/two-step-on-trusted~key-unusable",
+    ] {
+      let entry = try #require(catalog.accountEntry(id), "\(id)")
+      let footers = entry.content(entry.fields).sections.flatMap { $0 }.flatMap { block in
+        guard case .section(let section) = block else {
+          return [RowsFooter]()
+        }
+
+        return section.blocks.compactMap {
+          if case .rows(let rows) = $0 {
+            return rows.footer
+          }
+
+          return nil
+        }
+      }
+
+      #expect(footers.contains { $0.actions.isEmpty }, "\(id) has no footer with its note alone")
+    }
+  }
+
   @Test("the catalog draws each state in the real screen view, in every look it switches to")
   func catalogDrawsEveryState() throws {
     #if canImport(AppKit)

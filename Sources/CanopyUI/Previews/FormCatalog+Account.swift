@@ -313,6 +313,28 @@
           $0["can_add_second_factor"] = false
         }
         add(AccountState(.security(settled)), plain)
+
+        // A security key is the only method the Environment allows, and this device cannot use
+        // one: nothing offers to add a method.
+        let keyUnusable = FormPlatform(passkeys: false, webAuthn: false)
+        var keyOnlyOff = none
+        var keyOnlyOn = full
+
+        keyOnlyOff.security = try AccountSamples.security {
+          $0["second_factor_kinds"] = ["webauthn"]
+        }
+        keyOnlyOn.security = try AccountSamples.security {
+          $0["two_step_enabled"] = true
+          $0["recovery_codes_remaining"] = 8
+          $0["step_up_proofs"] = ["totp", "webauthn", "recovery_code"]
+          $0["second_factor_kinds"] = ["webauthn"]
+        }
+        add(
+          AccountState(.security(keyOnlyOff)), plain, variant: "key-unusable",
+          platform: keyUnusable)
+        add(
+          AccountState(.security(keyOnlyOn)), plain, variant: "key-unusable",
+          platform: keyUnusable)
       }
 
       // MARK: The profile
@@ -707,6 +729,9 @@
 
         add(AccountState(.addMethod), plain, data: factors)
         add(AccountState(.addMethod), plain, variant: "totp-only", data: totpOnly)
+        add(
+          AccountState(.addMethod), plain, variant: "key-unusable",
+          platform: FormPlatform(passkeys: false, webAuthn: false), data: factors)
         add(
           AccountState(.addMethod), plain, variant: "busy", activity: .startAuthenticatorSetup,
           data: factors)

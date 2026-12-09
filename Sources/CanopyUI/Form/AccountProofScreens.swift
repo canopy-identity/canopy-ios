@@ -208,7 +208,7 @@ extension AccountScreens {
             action: .startAuthenticatorSetup)))
     }
 
-    if kinds.contains(.webauthn) {
+    if kinds.contains(.webauthn), platform.webAuthn {
       cards.append(
         .choice(
           ChoiceBlock(
@@ -219,6 +219,16 @@ extension AccountScreens {
     return changeScreen(
       heading: m(.addFactorPageTitle), subtitle: m(.addFactorPickerSubtitle), alert: alert,
       sections: [cards])
+  }
+
+  /// Whether the person can add a second factor on this device: the Environment allows one, and
+  /// an authenticator app or a security key this device can run is among the kinds it offers. A
+  /// security key needs native passkeys, so without them it is not offered at all.
+  func canAddMethod(_ security: AccountSecurity) -> Bool {
+    let kinds = security.secondFactorKinds
+
+    return security.canAddSecondFactor
+      && (kinds.contains(.totp) || (kinds.contains(.webauthn) && platform.webAuthn))
   }
 
   /// Setting up an authenticator app, as `#totpPage` in the phone's words: the app on this

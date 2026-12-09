@@ -263,8 +263,10 @@ struct AccountChangeScreensTests {
       AccountState(.email(EmailPage())), data: try Self.held(["password"]))
 
     #expect(content.heading == said(.emailPageTitle))
+    #expect(content.subtitle == said(.formEmailChangeSubtitle))
     #expect(Self.fields(content).map(\.key) == [.email, .currentPassword])
     #expect(Self.buttons(content).map(\.action) == [.backToSecurity, .requestEmailChange])
+    #expect(Self.buttons(content).last?.label == said(.formEmailChangeSend))
     #expect(content.focus == .field(.email))
   }
 
@@ -455,6 +457,24 @@ struct AccountChangeScreensTests {
     #expect(cards.map(\.action) == [.startAuthenticatorSetup, .openSecurityKeySetup])
     #expect(
       cards.map(\.title) == [said(.addFactorTotpCardTitle), said(.addFactorWebauthnCardTitle)])
+  }
+
+  @Test("second factors, adding on a device that cannot use a security key: no card for one")
+  func addMethodKeyUnusable() throws {
+    func cards(_ data: AccountOverview) throws -> [FormAction] {
+      try Self.draw(AccountState(.addMethod), data: data, passkeys: false, webAuthn: false)
+        .blocks.compactMap {
+          if case .choice(let card) = $0 {
+            return card.action
+          }
+
+          return nil
+        }
+    }
+
+    #expect(try cards(try Self.held(["totp"])) == [.startAuthenticatorSetup])
+    #expect(
+      try cards(try Self.held(["totp"]) { $0["second_factor_kinds"] = ["webauthn"] }).isEmpty)
   }
 
   @Test("adding an authenticator app: Open the app or copy the key, then the name and the code")

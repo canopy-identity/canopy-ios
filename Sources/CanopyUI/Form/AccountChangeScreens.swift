@@ -278,7 +278,7 @@ extension AccountScreens {
   /// offers nothing more.
   func email(_ page: EmailPage, alert: FormMessage?) -> ScreenContent {
     let heading = m(.emailPageTitle)
-    let subtitle = m(.emailSubtitle)
+    let subtitle = m(.formEmailChangeSubtitle)
 
     if page.ssoManaged {
       return changeScreen(
@@ -309,7 +309,7 @@ extension AccountScreens {
     }
 
     blocks += proven.blocks
-    blocks.append(submitWithCancel(button(m(.emailSubmit), .requestEmailChange)))
+    blocks.append(submitWithCancel(button(m(.formEmailChangeSend), .requestEmailChange)))
 
     let focus: FocusTarget?
 
