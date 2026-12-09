@@ -214,7 +214,7 @@ enum WordingKey: String, CaseIterable, Sendable {
   case mfaEnrollCodeLabel = "authHosted.mfaEnroll.codeLabel"
   case mfaEnrollExpired = "authHosted.mfaEnroll.expired"
   case mfaEnrollManualKey = "authHosted.mfaEnroll.manualKey"
-  case mfaEnrollMethodsTotpDetail = "authHosted.mfaEnroll.methods.totp.detail"
+  case mfaEnrollMethodsTotpOpenDetail = "authHosted.mfaEnroll.methods.totp.openDetail"
   case mfaEnrollMethodsTotpTitle = "authHosted.mfaEnroll.methods.totp.title"
   case mfaEnrollMethodsWebauthnDetail = "authHosted.mfaEnroll.methods.webauthn.detail"
   case mfaEnrollMethodsWebauthnTitle = "authHosted.mfaEnroll.methods.webauthn.title"

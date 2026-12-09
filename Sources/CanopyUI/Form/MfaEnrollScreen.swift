@@ -43,7 +43,7 @@ extension Screens {
           MethodRowsBlock(
             rows: [
               MethodRow(
-                title: t(.mfaEnrollMethodsTotpTitle), detail: t(.mfaEnrollMethodsTotpDetail),
+                title: t(.mfaEnrollMethodsTotpTitle), detail: t(.mfaEnrollMethodsTotpOpenDetail),
                 icon: .phone, selected: page.active == .totp, action: .chooseEnrollFactor(.totp)),
               MethodRow(
                 title: t(.mfaEnrollMethodsWebauthnTitle),

@@ -84,6 +84,29 @@ struct FormViewsTests {
     #endif
   }
 
+  @Test("no catalog state draws a sentence with a placeholder left in it")
+  func catalogFillsEveryPlaceholder() throws {
+    let catalog = try CatalogCoverage.catalog()
+
+    for entry in catalog.entries {
+      let content = String(describing: entry.content(entry.fields, showsCancel: true))
+
+      #expect(!content.contains("{{"), "\(entry.id) leaves a placeholder unfilled")
+    }
+
+    for entry in catalog.accountEntries {
+      let content = String(describing: entry.content(entry.fields))
+
+      #expect(!content.contains("{{"), "\(entry.id) leaves a placeholder unfilled")
+    }
+
+    for load in catalog.loads {
+      #expect(
+        !String(describing: load.status).contains("{{"),
+        "\(load.id) leaves a placeholder unfilled")
+    }
+  }
+
   @Test("the catalog draws each state in the real screen view, in every look it switches to")
   func catalogDrawsEveryState() throws {
     #if canImport(AppKit)
@@ -375,7 +398,7 @@ struct FormViewsTests {
     #expect(!GlyphDirection.turned(pointsAlongLine: false, in: .leftToRight))
     #expect(FormSymbol.directional == [.back, .signOut])
     // Named one fixed way round, so the system does not turn them as well.
-    #expect(FormSymbol.name(.back) == "arrow.left")
+    #expect(FormSymbol.name(.back) == "chevron.left")
     #expect(FormSymbol.name(.signOut) == "rectangle.portrait.and.arrow.right")
   }
 

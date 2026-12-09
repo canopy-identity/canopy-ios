@@ -26,7 +26,7 @@ enum FormSymbol {
     case .copy:
       return "doc.on.doc"
     case .back:
-      return "arrow.left"
+      return "chevron.left"
     case .sso:
       return "building.2"
     case .signOut:

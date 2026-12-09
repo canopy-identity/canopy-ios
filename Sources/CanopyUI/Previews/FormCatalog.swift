@@ -405,7 +405,7 @@
               tone: .error,
               text: words.get(
                 .refusalsMethodNotAllowedUse,
-                ["method": WordValue(stringLiteral: words.get(.loginWaysEmailOtp))]))),
+                ["methods": WordValue(stringLiteral: words.get(.loginWaysEmailOtp))]))),
           everyWay, fields: FormFields(email: Self.email))
 
         add(login(LoginPage(view: .code)), code)
@@ -494,10 +494,15 @@
           add(refused, flow)
         }
 
+        let resent = words.get(
+          flow.config.authLinksBaseURL != nil
+            ? .formVerifyCodeAndLinkResent : .formVerifyCodeResent,
+          ["email": .init(Self.email)])
+
         add(
           SignInState(
             .verifyFirst(VerifyFirstPage(email: Self.email, reason: .signUp)),
-            alert: FormMessage(tone: .success, text: words.get(.formVerifyCodeResent))),
+            alert: FormMessage(tone: .success, text: "\(resent) \(words.get(.deliveryTip))")),
           flow)
 
         for outcome in [nil, VerifyEmailPage.Outcome.verified, .invalid, .expired, .replaced] {

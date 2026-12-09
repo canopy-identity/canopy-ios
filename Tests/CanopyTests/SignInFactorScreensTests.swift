@@ -388,6 +388,9 @@ struct SignInFactorScreensTests {
     #expect(rows.map(\.action) == [.chooseEnrollFactor(.totp), .chooseEnrollFactor(.webauthn)])
     #expect(
       rows.map(\.title) == [said(.mfaEnrollMethodsTotpTitle), said(.mfaEnrollMethodsWebauthnTitle)])
+    #expect(
+      rows.map(\.detail)
+        == [said(.mfaEnrollMethodsTotpOpenDetail), said(.mfaEnrollMethodsWebauthnDetail)])
     #expect(rows.map(\.selected) == [true, false])
   }
 
