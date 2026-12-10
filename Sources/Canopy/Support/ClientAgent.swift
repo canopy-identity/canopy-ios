@@ -6,7 +6,7 @@ import Foundation
 
 /// The `User-Agent` every request the SDK makes carries:
 /// `<app name>/<app version> (<device>; <system> <system version>) Canopy-iOS/<SDK version>`, such
-/// as `FieldNotes/2.4 (iPhone; iOS 18.2) Canopy-iOS/0.3.0`. The API records it on the sessions
+/// as `FieldNotes/2.4 (iPhone; iOS 18.2) Canopy-iOS/0.4.0`. The API records it on the sessions
 /// and devices the app signs in, and the account form names them from it, as the hosted page
 /// does: "iOS" on a phone's icon rather than an unknown device.
 ///

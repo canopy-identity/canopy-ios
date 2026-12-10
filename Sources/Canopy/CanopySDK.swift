@@ -5,5 +5,5 @@ public enum CanopySDK {
   ///
   /// The release workflow refuses a tag that differs from this value, so it is
   /// changed only as part of preparing a release (see `CONTRIBUTING.md`).
-  public static let version = "0.3.0"
+  public static let version = "0.4.0"
 }

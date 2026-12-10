@@ -14,7 +14,7 @@ Sign people in to an iPhone app with [Canopy](https://canopy-io.com), through Ca
 Add the package by its repository address, `https://github.com/canopy-identity/canopy-ios`, at an exact version. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.3.0")
+.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.4.0")
 
 // and in your target's dependencies:
 .product(name: "Canopy", package: "canopy-ios")
@@ -281,7 +281,7 @@ These checks decide what a screen shows. Your API still verifies the access toke
 
 ## The device the session names
 
-Every request the SDK makes carries a `User-Agent` naming the app, the device and the SDK: `<app name>/<app version> (<device>; <system> <system version>) Canopy-iOS/<SDK version>`, such as `FieldNotes/2.4 (iPhone; iOS 18.2) Canopy-iOS/0.3.0`. The app's name is its display name, else its bundle name, else its bundle identifier, with spaces and anything an HTTP header cannot hold left out. Canopy records it on the sessions and remembered devices `CanopyDirectClient` signs in, so the account form, the hosted account pages and your own lists of sessions name the phone's own session ("iOS", on a phone's icon) rather than an unknown device.
+Every request the SDK makes carries a `User-Agent` naming the app, the device and the SDK: `<app name>/<app version> (<device>; <system> <system version>) Canopy-iOS/<SDK version>`, such as `FieldNotes/2.4 (iPhone; iOS 18.2) Canopy-iOS/0.4.0`. The app's name is its display name, else its bundle name, else its bundle identifier, with spaces and anything an HTTP header cannot hold left out. Canopy records it on the sessions and remembered devices `CanopyDirectClient` signs in, so the account form, the hosted account pages and your own lists of sessions name the phone's own session ("iOS", on a phone's icon) rather than an unknown device.
 
 ## Errors
 
