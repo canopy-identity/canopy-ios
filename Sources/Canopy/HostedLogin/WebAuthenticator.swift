@@ -14,7 +14,21 @@ protocol WebAuthenticator: Sendable {
   /// when the person closes the sheet, and `CanopyError.unsupportedRedirectURI` when `callback`
   /// cannot be received on this device.
   func authenticate(at url: URL, callback: URL) async throws -> URL
+
+  /// `authenticate(at:callback:)`, the sheet presented over `anchor`'s window when one is given
+  /// rather than the one the client was made with.
+  func authenticate(at url: URL, callback: URL, anchor: PresentationAnchor?) async throws -> URL
 }
+
+extension WebAuthenticator {
+  /// A sheet that is not presented over a window (a test's) ignores the anchor.
+  func authenticate(at url: URL, callback: URL, anchor: PresentationAnchor?) async throws -> URL {
+    try await authenticate(at: url, callback: callback)
+  }
+}
+
+/// The window a system sheet or prompt is presented over, asked for when it opens.
+package typealias PresentationAnchor = @MainActor @Sendable () -> ASPresentationAnchor
 
 /// How the sheet recognises the address that ends it.
 enum CallbackTarget: Equatable {
@@ -59,13 +73,17 @@ struct SystemWebAuthenticator: WebAuthenticator {
   let presentationAnchor: (@MainActor @Sendable () -> ASPresentationAnchor)?
 
   func authenticate(at url: URL, callback: URL) async throws -> URL {
+    try await authenticate(at: url, callback: callback, anchor: nil)
+  }
+
+  func authenticate(at url: URL, callback: URL, anchor: PresentationAnchor?) async throws -> URL {
     let target = try CallbackTarget(callback)
 
     return try await SheetPresentation.present(
       url,
       callback: callback,
       target: target,
-      anchor: presentationAnchor
+      anchor: anchor ?? presentationAnchor
     )
   }
 }
@@ -89,7 +107,7 @@ private final class SheetPresentation: NSObject, ASWebAuthenticationPresentation
     target: CallbackTarget,
     anchor: (@MainActor @Sendable () -> ASPresentationAnchor)?
   ) async throws -> URL {
-    let presentation = SheetPresentation(anchor: anchor?() ?? defaultAnchor())
+    let presentation = SheetPresentation(anchor: anchor?() ?? DefaultPresentationAnchor.keyWindow())
 
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
@@ -192,8 +210,13 @@ private final class SheetPresentation: NSObject, ASWebAuthenticationPresentation
 
     return .failure(error ?? CancellationError())
   }
+}
 
-  private static func defaultAnchor() -> ASPresentationAnchor {
+/// The window a system sheet or prompt is presented over when the app names none.
+@MainActor
+enum DefaultPresentationAnchor {
+  /// The app's key window, else its first window, in the foreground scene when there is one.
+  static func keyWindow() -> ASPresentationAnchor {
     #if canImport(UIKit)
       let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
       let active = scenes.filter { $0.activationState == .foregroundActive }

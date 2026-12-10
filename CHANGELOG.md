@@ -9,6 +9,120 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
+### Added
+
+- Every request carries a `User-Agent` naming the app, the device and the
+  SDK, `<app name>/<app version> (<device>; <system> <system version>)
+  Canopy-iOS/<SDK version>`, so the sessions and remembered devices
+  `CanopyDirectClient` signs in are named for the device ("iOS" on an
+  iPhone) rather than as an unknown device.
+- `CanopyUI`, a second library in the package: the sign-in and sign-up form
+  drawn with the platform's own views in the Environment's look and wording,
+  over a `CanopyDirectClient`. `CanopySignInView` in SwiftUI and
+  `CanopySignInViewController` in UIKit cover signing in by password, emailed
+  code, passkey (and from the email field's keyboard on iOS 16), single
+  sign-on and social providers in the browser sheet, signing up, verifying the
+  address, resetting the password, second factors and setting one up,
+  recovery codes, profile answers and invitations, and solve the CAPTCHA on
+  the device. `CanopySignInOptions` sets the language, the organization, the
+  `returnURL` single sign-on and social sign-in need, and a Cancel control;
+  `CanopyFormAppearance` lays the app's colors, corner radius, fonts and
+  logo over the Environment's look; `onOutcome` reports `.signedIn`,
+  `.cancelled` or `.failed`. Options and an `onOutcome` passed as the view is
+  drawn again are the ones used from then on. The branding's support, terms and privacy links
+  and the attribution mark are drawn under the form; only its notice and
+  footer content are not. An app that draws its own form leaves the library
+  out and compiles none of it.
+- `CanopyAccountView` and `CanopyAccountViewController` in `CanopyUI`: the
+  account form for the person signed in on a `CanopyDirectClient`, drawn like
+  the sign-in form. It shows the security settings and the profile, and
+  changes the password or sets a first one, changes the address with the
+  code emailed to it, adds and removes sign-in passkeys, authenticator apps
+  and security keys, makes new recovery codes, links and unlinks social
+  accounts, signs out other sessions or every one, and stops trusting
+  devices, asking the person to prove it's them first as the hosted pages
+  do. `CanopyAccountOptions` sets the language, the screen it opens on, the
+  `returnURL` linking comes back to and `onScreenChange`; `onOutcome` reports
+  `.sessionEnded` or `.signedOutEverywhere`. Options and an `onOutcome` passed
+  as the view is drawn again are the ones used from then on. When Canopy
+  answers that passkeys cannot run for the app, every passkey and security
+  key control is withdrawn; closing the browser sheet while linking leaves
+  the person on the screen to prove it's them again; names and key names are
+  sent without the spaces and line breaks around them.
+- `CanopyDirectClient`, for an app that draws its own sign-in form and signs
+  people in through Canopy's Direct API with a publishable key marked native.
+  It signs in with a password, an emailed code, single sign-on, a social
+  provider or an invitation, takes each next step (`SignInStep`: a second
+  factor, a factor to enrol, profile answers, a verified address), and keeps
+  the session in the same session layer as `CanopyClient`, with the refresh
+  token in the Keychain. Signed in, it reads and changes the person's own
+  account: profile, password, email, sessions, second factors, trusted
+  devices, linked accounts, and the step-up a sensitive change asks for.
+- `getConfig()`, `getText(language:form:)` and `getTheme()` on
+  `CanopyDirectClient` read what a native form needs to look and read like the
+  hosted one.
+- `solveCaptcha()` answers Canopy's proof-of-work CAPTCHA on the device.
+- Passkeys and security keys on `CanopyDirectClient`, through the system's
+  prompt: `signInWithPasskey`, `verifyMfaWebAuthn` for a second factor,
+  `enrollWebAuthn` for a sign-in that requires one, and, for the person
+  signed in, `addSecurityKey`, `addSignInPasskey` and `stepUpWithPasskey`. A
+  dismissed prompt throws `passkey_cancelled`, and a device that cannot run
+  it `passkey_failed`. The app lists the Environment's passkey domain under
+  its Associated Domains entitlement as `webcredentials:<domain>`.
+- `DirectAuthConfig.nativePasskeysAvailable`, read through `getConfig()`, says
+  whether an app holding the native key can run a passkey prompt in the
+  Environment: it needs a relying party a phone app can use and an active
+  OAuth client naming an iOS or Android app. While it is `false`, every
+  passkey call throws `CanopyError.refused` with the code
+  `auth.native_passkeys_unavailable` and status 403 before the system's
+  prompt opens, and a second factor offers no `webauthn`, so hide the
+  passkey buttons.
+- `CanopyDirectClient` keeps the remembered device a second factor answered
+  with `rememberDevice` gives it, in a Keychain item of its own apart from the
+  session, and sends it with every password, emailed-code, passkey and single
+  sign-on sign-in, so the second factor is skipped on this device. Signing
+  out, the session ending and the app quitting leave it; it is forgotten when
+  its time runs out, when a newer one replaces it, and when
+  `revokeAllTrustedDevices()` succeeds.
+- `CanopyError.signupFieldProblems` names each sign-up field a sign-up,
+  profile completion, invitation or profile change refused, as
+  `SignupFieldProblem`s.
+- `RefusalDetails.effectiveTo`: when the access an invitation offered ended,
+  as an ISO 8601 time, for an invitation refused with `invite.window_ended`.
+- Public types for what the Direct API answers, such as `DirectIdentity`,
+  `DirectAuthConfig`, `AccountProfile` and `AccountSession`, generated from
+  Canopy's OpenAPI document, and `SignupAnswer` for a sign-up field's answer.
+
+### Changed
+
+- `CanopyError.refused` carries a fifth value, `details` (`RefusalDetails`),
+  with what else a refusal named, such as the sign-up fields it refused. A
+  `switch` or `if case` that binds `.refused` lists five values:
+  `case .refused(let code, _, let status, _, _)`. Code that reads `code`,
+  `status` and `retryAfterSeconds` is unchanged.
+- `SessionSnapshot` carries `identity`, the person `CanopyDirectClient` last
+  heard Canopy name. It is `nil` on `CanopyClient`.
+
+### Fixed
+
+- With `CanopyFormAppearance(accent:)`, the forms' main button's pressed fill,
+  the secondary button's pressed fill and the selected and tinted panels are
+  derived from the app's accent on the card in use, as Canopy derives them
+  from the Environment's own color, rather than keeping the Environment's.
+- In the forms, a button's, a link's and a method row's words wrap only
+  between words: at the largest text sizes a word too wide for its button is
+  drawn smaller, down to half its size, rather than broken across two lines
+  ("Contin" over "ue"). Words that fit are drawn as before.
+- In the forms, a heading's words (the screen's heading, a section's title, a
+  setup step's title and the title over a list of problems) wrap only between
+  words the same way, and the account form's Security and Profile tab labels
+  stay whole on their one line, drawn as much smaller as they must be to fit,
+  rather than stopping at half their size and being cut short with an
+  ellipsis. The icon beside a tab's label keeps its size. At the default text
+  size nothing changes.
+
 ## [0.3.0] - 2026-12-05
 
 ### Changed

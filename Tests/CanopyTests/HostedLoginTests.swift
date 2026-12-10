@@ -123,7 +123,7 @@ struct HostedLoginTests {
 
     let error = await #expect(throws: CanopyError.self) { try await test.client.signIn() }
 
-    guard case .refused(_, let description, _, _) = error else {
+    guard case .refused(_, let description, _, _, _) = error else {
       Issue.record("expected a refusal")
 
       return

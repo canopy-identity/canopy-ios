@@ -245,7 +245,8 @@ struct HostedLogin: Sendable {
           code: error,
           description: parameters["error_description"],
           status: nil,
-          retryAfterSeconds: nil
+          retryAfterSeconds: nil,
+          details: nil
         )
       )
     }

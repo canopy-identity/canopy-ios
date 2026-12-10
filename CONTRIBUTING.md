@@ -11,12 +11,13 @@ swift test
 swift build --package-path Tools
 swift run --package-path Tools generate --check
 xcodebuild build -scheme Canopy -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+xcodebuild build -scheme CanopyUI -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
 ```
 
 `swift format` ships with the toolchain; `swift format format --in-place --recursive Sources Tests Tools Package.swift`
 fixes what the lint reports. The configuration is `.swift-format`.
 
-The last command builds for iOS and needs the iOS Simulator platform installed
+The last two commands build for iOS and need the iOS Simulator platform installed
 in Xcode (Settings > Components). Without it, the same compile can be done with:
 
 ```bash
@@ -26,6 +27,47 @@ swift build --triple arm64-apple-ios15.0-simulator --sdk "$(xcrun --sdk iphonesi
 CI adds one guard the commands above do not: it fails if `Package.swift` ever
 declares a dependency. The SDK must have none; anything it depends on is
 resolved into every app that installs it.
+
+## The sign-in form
+
+The package has two products. `Canopy` is the client; `CanopyUI`
+(`Sources/CanopyUI`) is the sign-in form drawn with the platform's own views,
+a target of its own so an app that draws its own form compiles none of it. It
+depends on `Canopy` only, and reaches what `Canopy` keeps from apps through
+`package` access, never `public`.
+
+The form is built in three layers, each tested on its own with no simulator:
+
+- **The model** (`Form/SignInModel*.swift`, `Form/SignInFlow.swift`) holds the
+  screen and runs each action, through `SignInCalls`, the client calls the
+  form makes. The model tests (`SignInModelTests`, `SignInHandOffsTests` and
+  the invitation ones) stand `StubCalls` in front of it. The system's sheets
+  and prompts are behind the same protocol, so a test answers for them; what
+  the sheet itself shows can only be seen on a device or simulator.
+- **The describers** (`Form/*Screen.swift`) turn a state into `ScreenContent`,
+  the blocks a screen draws. The state tests (`SignInScreensTests`,
+  `SignInFactorScreensTests`, `SignInInvitationScreensTests`) build one state
+  at a time from the recorded configuration, with stand-in words, and read
+  the blocks.
+- **The views** (`Views/`) draw the blocks. `FormViewsTests` checks every
+  block kind is drawn and that the layout constants match the web
+  stylesheet; every layout number a view uses is a constant in
+  `ResolvedTheme+Stylesheet.swift` naming the CSS rule it mirrors.
+
+**The form replay.** `FormReplayTests` plays the Direct API conformance cases
+through the form, as a person would: each case whose calls are all ones the
+form makes is driven through the model, over a real `CanopyDirectClient` and
+the case's recorded exchanges, and every call the form sends must be the
+case's. A case the form plays differently is listed in `notPlayable` with
+why; a new case is either played or listed there.
+
+**The catalog.** `Previews/FormCatalog.swift` lists every state the state tests
+draw, by name (`<group>/<state>`), built with the same describers, and
+`FormCatalogView` shows them on a device with switches for dark, right to
+left, a branded look and the card. A state test that draws a state the
+catalog does not list fails (`Support/CatalogCoverage.swift`), so a new state
+is added to the catalog in the same change. The catalog is compiled in debug
+builds only.
 
 ## Branches
 
@@ -38,8 +80,8 @@ Two kinds of file are generated from what Canopy publishes, and never edited by
 hand:
 
 - `Sources/Canopy/Generated/*.swift`: plain `Codable` Swift types for the
-  OpenAPI schemas listed in `Tools/sources.json`, one file per OpenAPI document.
-  A string `enum` in a schema becomes a `RawRepresentable` struct over
+  OpenAPI schemas listed in `Tools/sources.json` and every schema they refer
+  to, one file per OpenAPI document. A string `enum` in a schema becomes a `RawRepresentable` struct over
   `String` with one static constant per value the document names, never a
   Swift `enum`: a Swift enum fails to decode a value it does not list, so a
   value the API adds would break decoding in apps already shipped. The struct
@@ -47,6 +89,11 @@ hand:
 - `Tests/CanopyTests/Resources/session-conformance.json`: the session
   conformance cases, what a client signing a person in through Canopy's hosted
   login must do.
+- `Tests/CanopyTests/Resources/direct-conformance.json`: the Direct API
+  conformance cases, what a client signing a person in through its own form
+  must do. The tests replay each case whose capabilities `CanopyDirectClient`
+  declares (`body_refresh_token`, `passkey`, `native_form`) and skip, by name, those that
+  need one it does not.
 
 ```bash
 swift run --package-path Tools generate           # write them
@@ -57,7 +104,31 @@ The generator is its own package under `Tools/`, so an app that installs the
 SDK never resolves it. It handles only the schema constructs the listed schemas
 use, and stops with the schema and the keyword it does not handle rather than
 emit a type that decodes something else. To generate another schema, add its
-name to `Tools/sources.json` with every schema it refers to.
+name to `Tools/sources.json`; the schemas it refers to are generated with it.
+
+**Which types are public.** A generated type is internal unless the SDK hands
+it to callers. The `public` map of an OpenAPI source in `Tools/sources.json`
+names those: each key is a schema, each value its Swift name. A schema a public
+one refers to is public too, named by the map when it is listed there, or else
+by its schema name without the `ResponseDto` or `Dto` suffix. A key and a
+value that both end in `*` are a prefix rule, for a family of schemas whose
+root has a public name of its own: `"IdentityAuthTheme*": "DirectAuthTheme*"`
+names every public `IdentityAuthTheme…` schema the map does not list
+`DirectAuthTheme…`, so `IdentityAuthThemeColorsDto` is `DirectAuthThemeColors`,
+beside its root `DirectAuthTheme`. The longest prefix that matches wins, and a
+rule that names no public schema stops the generator. No public name ends in
+`Dto`, and none is a `typealias`. When two public schemas would take the same
+name, the generator stops: give one a name in the map. Request bodies stay
+internal; the client's methods take their fields as parameters.
+
+Beyond objects, arrays and string enums, the generator reads a `$ref` wrapped
+in a one-member `allOf` (how a nullable reference is written), a map of
+strings (`additionalProperties: { type: string }`), a map of sign-up answers
+(a `oneOf` of string, number and boolean, as `SignupAnswer`), and a free-form
+object (`additionalProperties: true`, as `JSONValue`), which it refuses in a
+public type. A string enum on an array's items becomes an open type named for
+one item. A value that is a Swift keyword names its constant in backticks
+(`` Transport.`internal` ``).
 
 `--check` fails when a committed file no longer matches what Canopy publishes.
 When a source cannot be reached (no network, or a 404 because Canopy has not
@@ -69,11 +140,12 @@ missing precondition, not a sign that the API changed.
 Each source is read from its published URL by default. Point one elsewhere,
 at a URL or a file path, with its override:
 
-| Source                        | Override                         |
-| ----------------------------- | -------------------------------- |
-| The OAuth OpenAPI document    | `CANOPY_OAUTH_SPEC_URL`          |
-| The portal OpenAPI document   | `CANOPY_PORTAL_SPEC_URL`         |
-| The session conformance cases | `CANOPY_SESSION_CONFORMANCE_URL` |
+| Source                           | Override                         |
+| -------------------------------- | -------------------------------- |
+| The OAuth OpenAPI document       | `CANOPY_OAUTH_SPEC_URL`          |
+| The portal OpenAPI document      | `CANOPY_PORTAL_SPEC_URL`         |
+| The session conformance cases    | `CANOPY_SESSION_CONFORMANCE_URL` |
+| The Direct API conformance cases | `CANOPY_DIRECT_CONFORMANCE_URL`  |
 
 ```bash
 CANOPY_PORTAL_SPEC_URL="$HOME/Development/canopy/apps/canopy-api/spec/openapi.portal.json" \
