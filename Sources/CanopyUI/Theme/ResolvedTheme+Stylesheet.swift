@@ -295,6 +295,10 @@ extension ResolvedTheme {
     static let shadowY: CGFloat = 1
     static let shadowRadius: CGFloat = 1
     static let shadowOpacity: Double = 0.08
+    /// How far a tab's label shrinks to stay whole on its one line: as far as it must, with no
+    /// floor a label reaches. SwiftUI takes a factor of zero as no shrinking at all, so this is
+    /// the least factor it shrinks to instead; the stylesheet has no rule for it.
+    static let leastScale: CGFloat = 0.01
   }
 
   /// A titled section of a settings screen. `.hp-section`

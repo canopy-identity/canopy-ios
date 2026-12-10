@@ -99,7 +99,9 @@ extension AccountModel {
       (error as? CanopyError)?.code.flatMap { Self.linkRefusals[$0] }
       ?? .linkedAccountsRefusalsFailed
 
-    if Self.namedLinkRefusals.contains(key), name.trimmingCharacters(in: .whitespaces).isEmpty {
+    if Self.namedLinkRefusals.contains(key),
+      name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    {
       return FormMessage(tone: .error, text: words.get(.commonGenericError))
     }
 
@@ -133,7 +135,8 @@ extension AccountModel {
       return FormMessage(tone: .success, text: words.get(key))
     }
 
-    let named = String(name.trimmingCharacters(in: .whitespaces).prefix(Self.noticeNameLength))
+    let named = String(
+      name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.noticeNameLength))
 
     if named.isEmpty {
       return nil
@@ -165,6 +168,8 @@ extension AccountModel {
         if SessionOver.ends(error) || error is CancellationError {
           throw error
         }
+
+        withdrawPasskeysIfUnavailable(error)
 
         throw PasskeyFailed()
       }
@@ -373,7 +378,8 @@ extension AccountModel {
       await self.calls.clearStepUp()
       self.go(
         AccountState(
-          .emailCode(email: typed.email.lowercased().trimmingCharacters(in: .whitespaces))))
+          .emailCode(
+            email: typed.email.lowercased().trimmingCharacters(in: .whitespacesAndNewlines))))
     }
   }
 
@@ -407,7 +413,8 @@ extension AccountModel {
 
   /// Link or unlink the social account the screen names, as `#linkedPage`'s submit. Linking
   /// opens the provider's sign-in in the browser sheet and comes back to the app's return
-  /// address; the screen then says it is linked, or why not.
+  /// address; the screen then says it is linked, or why not. Closing the sheet leaves the person
+  /// on the screen, drawn again with nothing said, to prove it's them again.
   func submitLinked() async {
     guard case .linked(let page)? = state?.page, let security = data?.security,
       drawnInputsPass(.submitLinked)
@@ -438,7 +445,9 @@ extension AccountModel {
       } catch {
         await self.calls.clearStepUp()
 
-        if SessionOver.ends(error) || error is CancellationError {
+        // The form going away cancels the task; the browser sheet closed throws the same error
+        // with the task still running.
+        if SessionOver.ends(error) || (error is CancellationError && Task.isCancelled) {
           throw error
         }
 
@@ -447,6 +456,8 @@ extension AccountModel {
 
         if error is PasskeyFailed {
           refusal = ChangeRefusal(webauthnFailed: true)
+        } else if error is CancellationError {
+          refusal = ChangeRefusal()
         } else if code == "auth.current_password_incorrect" || code == "mfa.step_up_invalid"
           || code == "mfa.step_up_required"
         {

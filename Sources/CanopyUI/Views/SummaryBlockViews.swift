@@ -219,6 +219,7 @@ struct StepBlockView: View {
 
       Text(title)
         .font(theme.body(scale(Sheet.fontSize), ResolvedTheme.Weight.strong))
+        .wholeWords(title)
         .foregroundStyle(colors.text.color)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)

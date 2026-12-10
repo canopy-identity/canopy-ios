@@ -57,7 +57,8 @@ final class SignInModel: ObservableObject {
   /// An invitation is being read again for the session held now.
   var rereading = false
 
-  /// The options the form was made with. The organization and language are read at each call.
+  /// The options the app passes, as it last drew the form. The organization and language are
+  /// read at each call.
   var options: CanopySignInOptions
 
   let calls: any SignInCalls
@@ -65,7 +66,8 @@ final class SignInModel: ObservableObject {
   /// What this device can do; a passkey the Environment stopped answering is withdrawn.
   var platform: FormPlatform
   private let deviceLanguages: [String]
-  let onOutcome: @MainActor (CanopySignInOutcome) -> Void
+  /// Told how the form ended: the callback the app passed as it last drew the form.
+  var onOutcome: @MainActor (CanopySignInOutcome) -> Void
   /// Opens an address in the app that handles it, saying whether one did.
   let openURL: @MainActor (URL) async -> Bool
   /// Told, once, when the Environment offers single sign-on or a social provider and the app
@@ -114,6 +116,15 @@ final class SignInModel: ObservableObject {
 
   deinit {
     following.cancelAll()
+  }
+
+  /// Take the options and the outcome callback the app passes as it draws the form again, so the
+  /// latest ones are used from then on. A new language is shown by `changeLanguage(to:)`.
+  func follow(
+    options: CanopySignInOptions, onOutcome: @escaping @MainActor (CanopySignInOutcome) -> Void
+  ) {
+    self.options = options
+    self.onOutcome = onOutcome
   }
 
   /// A request is out.

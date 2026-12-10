@@ -81,8 +81,7 @@ struct TabsBlockView: View {
 
         Text(tab.label)
           .font(theme.body(size, tabs.fontWeight))
-          .lineLimit(1)
-          .minimumScaleFactor(ResolvedTheme.Codes.leastScale)
+          .wholeLine()
       }
       .foregroundStyle((tab.current ? theme.colors.text : theme.colors.textMuted).color)
       .padding(.vertical, ResolvedTheme.Tabs.paddingBlock)
@@ -165,7 +164,9 @@ struct SectionBlockView: View {
 
             Text(block.title)
               .font(theme.heading(size, ResolvedTheme.Weight.bold))
+              .wholeWords(block.title)
               .foregroundStyle(theme.colors.text.color)
+              .fixedSize(horizontal: false, vertical: true)
               .accessibilityAddTraits(.isHeader)
           }
         }

@@ -8,9 +8,10 @@ import Testing
 #if canImport(AppKit)
   import AppKit
 
-  /// A button's, a link's or a method row's words at the largest text size: they wrap between
-  /// words, and a word wider than the space shrinks the words until it fits, never breaking
-  /// inside it. Text that fits is drawn as it was.
+  /// A button's, a link's, a method row's or a heading's words at the largest text size: they
+  /// wrap between words, and a word wider than the space shrinks the words until it fits, never
+  /// breaking inside it; a tab's label stays whole on its one line, shrinking as far as it must.
+  /// Text that fits is drawn as it was.
   @MainActor
   @Suite("Whole words")
   struct FormWholeWordsTests {
@@ -130,8 +131,121 @@ import Testing
       }
     }
 
-    /// The catalog's theme with its button, link and method row sizes `scale` times larger.
-    private static func theme(scale: Double) throws -> ResolvedTheme {
+    @Test("at the largest size a heading with a word wider than the card keeps it whole")
+    func longHeadingWordShrinks() throws {
+      let theme = try Self.theme(scale: Self.largest, width: 320)
+      let size = theme.headingFontSize
+      let font = theme.heading(size, theme.metrics.heading.fontWeight)
+      let word = "verification"
+      let heading = "Two-step \(word)"
+      let longest = Self.size(Text(word).font(font), width: nil)
+      let space = (longest.width * 0.75).rounded(.down)
+      let plain = Self.size(Text(heading).font(font), width: space)
+      let fitted = Self.size(Text(heading).font(font).wholeWords(heading), width: space)
+
+      // Broken inside the long word, the heading takes a line more than with the word kept
+      // whole and drawn smaller.
+      #expect(fitted.width <= space)
+      #expect(fitted.height < plain.height)
+    }
+
+    @Test("at the largest size both tab labels are whole on one line on a phone-width form")
+    func tabLabelsWhole() throws {
+      let theme = try Self.theme(scale: Self.largest, width: 320)
+      let tabs = theme.metrics.tabs
+      let font = theme.body(CGFloat(tabs.fontSize), tabs.fontWeight)
+      let labels = try Self.tabLabels()
+      let space = Self.tabLabelSpace(theme, screen: 320)
+
+      #expect(labels.count == 2)
+
+      for label in labels {
+        let full = Self.size(Text(label).font(font), width: nil)
+        let fitted = Self.size(Text(label).font(font).wholeLine(), width: space)
+
+        // On one line, as wide as the space at most, drawn smaller: a label cut short with an
+        // ellipsis would keep its full height.
+        #expect(full.width > space, "\(label)")
+        #expect(fitted.width <= space, "\(label)")
+        #expect(fitted.height < full.height, "\(label)")
+      }
+
+      // A label too wide even at half its size shrinks further rather than being cut.
+      let security = try #require(labels.first)
+      let full = Self.size(Text(security).font(font), width: nil)
+      let tight = (full.width * 0.3).rounded(.down)
+      let fitted = Self.size(Text(security).font(font).wholeLine(), width: tight)
+
+      #expect(fitted.width <= tight)
+      #expect(fitted.height < full.height * ResolvedTheme.Button.leastScale)
+    }
+
+    @Test(
+      "at the default size every heading and tab label in the catalog draws as it did",
+      arguments: [CGFloat(320), CGFloat(375)])
+    func defaultSizeHeadingsUnchanged(_ screen: CGFloat) throws {
+      let catalog = try CatalogCoverage.catalog()
+      let theme = ResolvedTheme(theme: catalog.theme, environmentScheme: .light, width: screen)
+      let metrics = theme.metrics
+      let card = screen - 2 * CGFloat(metrics.compact.cardPaddingInline)
+      let headingFont = theme.heading(theme.headingFontSize, metrics.heading.fontWeight)
+      let tabFont = theme.body(CGFloat(metrics.tabs.fontSize), metrics.tabs.fontWeight)
+      let tabSpace = Self.tabLabelSpace(theme, screen: screen)
+      var headings: [String] = []
+      var tabs: [String] = []
+
+      for entry in catalog.entries {
+        let content = entry.content(entry.fields, showsCancel: true)
+
+        headings.append(contentsOf: [content.heading].compactMap { $0 })
+      }
+
+      for entry in catalog.accountEntries {
+        let content = entry.content(entry.fields)
+
+        headings.append(contentsOf: [content.heading].compactMap { $0 })
+        tabs.append(contentsOf: content.tabs?.tabs.map(\.label) ?? [])
+      }
+
+      #expect(headings.count > 20)
+      #expect(!tabs.isEmpty)
+
+      for heading in Set(headings) {
+        #expect(
+          Self.size(Text(heading).font(headingFont).wholeWords(heading), width: card)
+            == Self.size(Text(heading).font(headingFont), width: card), "\(heading) at \(screen)")
+      }
+
+      for label in Set(tabs) {
+        #expect(
+          Self.size(Text(label).font(tabFont).wholeLine(), width: tabSpace)
+            == Self.size(Text(label).font(tabFont).lineLimit(1), width: tabSpace),
+          "\(label) at \(screen)")
+      }
+    }
+
+    /// The account form's two tab labels, as the catalog's account screens show them.
+    private static func tabLabels() throws -> [String] {
+      let catalog = try CatalogCoverage.catalog()
+      let tabs = catalog.accountEntries.lazy.compactMap { $0.content($0.fields).tabs }.first
+
+      return try #require(tabs).tabs.map(\.label)
+    }
+
+    /// The space a tab's label has on a `screen` points wide phone: half the tab bar, past the
+    /// tab's padding and its icon.
+    private static func tabLabelSpace(_ theme: ResolvedTheme, screen: CGFloat) -> CGFloat {
+      let metrics = theme.metrics
+      let card = screen - 2 * CGFloat(metrics.compact.cardPaddingInline)
+      let tab = (card - 2 * CGFloat(metrics.tabs.padding) - CGFloat(metrics.tabs.gap)) / 2
+
+      return tab - 2 * ResolvedTheme.Tabs.paddingInline - ResolvedTheme.Tabs.iconSize
+        - ResolvedTheme.Tabs.iconGap
+    }
+
+    /// The catalog's theme with its button, link, method row, heading and tab sizes `scale` times
+    /// larger, for a `width` points wide screen.
+    private static func theme(scale: Double, width: CGFloat = 375) throws -> ResolvedTheme {
       var answer = try FormFixtures.recordedAnswer("get_theme", inCase: "config-theme-reads")
       var metrics = try #require(answer["metrics"] as? [String: Any])
 
@@ -148,6 +262,9 @@ import Testing
       try scaled("buttons", ["font_size"])
       try scaled("links", ["font_size"])
       try scaled("method_rows", ["title_font_size", "detail_font_size"])
+      try scaled("heading", ["font_size"])
+      try scaled("compact", ["heading_font_size"])
+      try scaled("tabs", ["font_size"])
       answer["metrics"] = metrics
 
       func data(_ call: String, _ caseName: String) throws -> Data {
@@ -159,7 +276,7 @@ import Testing
         config: data("get_config", "config-reads"), text: data("get_text", "config-reads"),
         theme: JSONSerialization.data(withJSONObject: answer))
 
-      return ResolvedTheme(theme: catalog.theme, environmentScheme: .light, width: 375)
+      return ResolvedTheme(theme: catalog.theme, environmentScheme: .light, width: width)
     }
 
     private static func button(_ theme: ResolvedTheme, _ label: String) -> some View {

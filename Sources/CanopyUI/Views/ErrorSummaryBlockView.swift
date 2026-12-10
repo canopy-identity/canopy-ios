@@ -21,8 +21,10 @@ struct ErrorSummaryBlockView: View {
 
     AlertPanel(theme: theme, tone: .error) {
       VStack(alignment: .leading, spacing: .zero) {
-        AlertWords(theme: theme, text: block.title, weight: alerts.titleFontWeight)
-          .accessibilityAddTraits(.isHeader)
+        AlertWords(
+          theme: theme, text: block.title, weight: alerts.titleFontWeight, wholeWords: true
+        )
+        .accessibilityAddTraits(.isHeader)
 
         VStack(alignment: .leading, spacing: ResolvedTheme.Alert.itemGap) {
           ForEach(Array(block.items.enumerated()), id: \.offset) { _, item in

@@ -960,6 +960,22 @@ struct AccountModelTests {
     #expect(model.fields.firstName == "Augusta")
   }
 
+  @Test("a name is sent without the spaces and line breaks around it, as the web form trims it")
+  func saveProfileTrimmed() async throws {
+    let calls = try profileCalls()
+    let model = model(calls, start: .profile)
+
+    await model.load()
+    model.fields.firstName = " Augusta\n"
+    model.fields.lastName = "Lovelace\r\n"
+    await model.run(.saveProfile)
+
+    #expect(
+      calls.calls("update_profile") == [
+        "update_profile Augusta Lovelace [company,newsletter,seats,team] v3"
+      ])
+  }
+
   @Test("a save refused for its fields shows each refusal and keeps what was typed")
   func saveRefusedFields() async throws {
     let calls = try profileCalls()

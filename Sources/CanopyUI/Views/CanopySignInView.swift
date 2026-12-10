@@ -19,6 +19,7 @@ public struct CanopySignInView: View {
   let start: CanopySignInStart
   let options: CanopySignInOptions
   let appearance: CanopyFormAppearance
+  let onOutcome: @MainActor (CanopySignInOutcome) -> Void
 
   @StateObject private var model: SignInModel
 
@@ -28,11 +29,12 @@ public struct CanopySignInView: View {
   ///   - client: The client the form signs people in with. The session it opens is the client's:
   ///     follow `client.changes()` or call `client.getIdentity()` as for any other sign-in.
   ///   - start: Where the form opens. Changing it starts the form over there.
-  ///   - options: The language, organization and return address the form signs in with. A new
-  ///     language shows the form's words in it, on the screen it is on.
+  ///   - options: The language, organization and return address the form signs in with. New
+  ///     options passed as the form is drawn again are used from then on: a new language shows
+  ///     the form's words in it, on the screen it is on.
   ///   - appearance: What the app lays over the Environment's look.
   ///   - onOutcome: Called on the main actor when the person is signed in, presses Cancel, or the
-  ///     form could not load.
+  ///     form could not load. The callback passed as the form was last drawn is the one called.
   public init(
     client: CanopyDirectClient,
     start: CanopySignInStart = .signIn,
@@ -43,6 +45,7 @@ public struct CanopySignInView: View {
     self.start = start
     self.options = options
     self.appearance = appearance
+    self.onOutcome = onOutcome
     _model = StateObject(
       wrappedValue: SignInModel(
         calls: client, start: start, options: options,
@@ -51,6 +54,8 @@ public struct CanopySignInView: View {
 
   /// The form's content.
   public var body: some View {
+    let _ = model.follow(options: options, onOutcome: onOutcome)
+
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(FormWindowReader { model.window = $0 })

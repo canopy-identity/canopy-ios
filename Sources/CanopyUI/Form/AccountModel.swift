@@ -35,14 +35,15 @@ final class AccountModel: ObservableObject {
   @Published private(set) var words: Words?
   private(set) var theme: DirectAuthTheme?
 
-  /// The options the form was made with. The language is read at each call.
+  /// The options the app passes, as it last drew the form. The language is read at each call.
   var options: CanopyAccountOptions
 
   let calls: any AccountCalls
   /// What this device can do.
   var platform: FormPlatform
   private let deviceLanguages: [String]
-  let onOutcome: @MainActor (CanopyAccountOutcome) -> Void
+  /// Told why the form stopped: the callback the app passed as it last drew the form.
+  var onOutcome: @MainActor (CanopyAccountOutcome) -> Void
   /// Opens a link in the app that handles it, saying whether one did.
   let openURL: @MainActor (URL) async -> Bool
   /// The zone dates are written in.
@@ -86,6 +87,16 @@ final class AccountModel: ObservableObject {
 
   deinit {
     following?.cancel()
+  }
+
+  /// Take the options and the outcome callback the app passes as it draws the form again, so the
+  /// latest ones are used from then on. A new language is shown by `changeLanguage(to:)`, and a
+  /// new initial screen only matters to a form not yet loaded.
+  func follow(
+    options: CanopyAccountOptions, onOutcome: @escaping @MainActor (CanopyAccountOutcome) -> Void
+  ) {
+    self.options = options
+    self.onOutcome = onOutcome
   }
 
   /// A request is out.
@@ -462,6 +473,8 @@ final class AccountModel: ObservableObject {
         return
       }
 
+      withdrawPasskeysIfUnavailable(error)
+
       if var kept = state {
         kept.alert = words.refusal(error)
         state = kept
@@ -472,6 +485,20 @@ final class AccountModel: ObservableObject {
     activity = nil
     arrived = false
     focusRequest += 1
+  }
+
+  /// A passkey the Environment no longer answers on this app (`auth.native_passkeys_unavailable`,
+  /// the Environment changed while the form was shown): every passkey and security key control
+  /// is withdrawn for as long as it is shown. Whether `error` was that refusal.
+  @discardableResult
+  func withdrawPasskeysIfUnavailable(_ error: any Error) -> Bool {
+    guard (error as? CanopyError)?.code == SignInModel.passkeysUnavailable else {
+      return false
+    }
+
+    platform = FormPlatform(passkeys: false, webAuthn: false)
+
+    return true
   }
 
   /// Whether the inputs of `action`'s form pass the browser's own checks. When one does not,
@@ -563,8 +590,10 @@ final class AccountModel: ObservableObject {
     await act(.saveProfile) {
       do {
         let next = try await self.calls.updateProfile(
-          firstName: form.managed ? nil : typed.firstName.trimmingCharacters(in: .whitespaces),
-          lastName: form.managed ? nil : typed.lastName.trimmingCharacters(in: .whitespaces),
+          firstName: form.managed
+            ? nil : typed.firstName.trimmingCharacters(in: .whitespacesAndNewlines),
+          lastName: form.managed
+            ? nil : typed.lastName.trimmingCharacters(in: .whitespacesAndNewlines),
           profile: form.change(typed),
           version: page.profile.version)
 

@@ -50,6 +50,14 @@ extension Text {
     minimumScaleFactor(ResolvedTheme.Button.leastScale)
       .lineLimit(max(1, text.count))
   }
+
+  /// Words that stay whole on one line, as a tab's label: where they are wider than the space,
+  /// all of them are drawn as much smaller as they must be to fit, so they are never cut short
+  /// with an ellipsis. Words that fit are drawn as they would be without it.
+  func wholeLine() -> some View {
+    minimumScaleFactor(ResolvedTheme.Tabs.leastScale)
+      .lineLimit(1)
+  }
 }
 
 extension View {

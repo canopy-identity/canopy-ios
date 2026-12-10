@@ -441,6 +441,7 @@ private struct ScreenHead: View {
         Text(title)
           .font(theme.heading(size, heading.fontWeight))
           .tracking(size * CGFloat(heading.letterSpacing))
+          .wholeWords(title)
           .lineSpacing(ResolvedTheme.lineSpacing(size: size, lineHeight: heading.lineHeight))
           .foregroundStyle(theme.colors.text.color)
           .multilineTextAlignment(alignment)

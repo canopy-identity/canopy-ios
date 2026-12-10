@@ -428,7 +428,7 @@ struct AccountChangesModelTests {
     #expect(alert(model) == error(.linkedAccountsRefusalsLinkTaken, "GitHub"))
   }
 
-  @Test("a link refused before the sheet: the screen stays with why; one dismissed says nothing")
+  @Test("a link refused before the sheet: the screen stays with why; one dismissed is drawn again")
   func linkRefusedBefore() async throws {
     let (model, calls, _) = try await loaded()
 
@@ -448,16 +448,59 @@ struct AccountChangesModelTests {
               action: .link, id: "github", name: "GitHub", form: ChangeForm(codeSent: true))),
           alert: error(.linkedAccountsRefusalsAlreadyLinked, "GitHub")))
 
+    // The sheet closed: the screen again with nothing said, the earlier refusal gone, the proof
+    // dropped and the password emptied, to prove it's them again.
     calls.refusals.withLock { $0["link_social_account"] = CancellationError() }
-    await model.run(.openChange(.link("github")))
-    await model.run(.backToSecurity)
-    await model.run(.openChange(.link("github")))
     model.fields.currentPassword = "secret"
     await model.run(.submitLinked)
 
     #expect(
-      model.state == AccountState(.linked(LinkedPage(action: .link, id: "github", name: "GitHub"))))
+      model.state
+        == AccountState(
+          .linked(
+            LinkedPage(
+              action: .link, id: "github", name: "GitHub", form: ChangeForm(codeSent: true)))))
+    #expect(model.fields.currentPassword.isEmpty)
+    #expect(calls.calls("clear_step_up").count >= 2)
     #expect(!model.busy)
+  }
+
+  @Test("options and an outcome callback passed as the form is drawn again are used from then on")
+  func followsNewOptions() async throws {
+    let calls = try AccountStubCalls(overview: Self.held(["password"]))
+    let first = Reported()
+    let latest = Reported()
+    let model = AccountModel(
+      calls: calls, options: CanopyAccountOptions(), platform: FormPlatform.current,
+      deviceLanguages: ["en"], timeZone: TimeZone(identifier: "UTC") ?? .current,
+      onOutcome: { first.outcomes.append($0) })
+
+    await model.load()
+
+    // Without a return address no provider is offered to link.
+    #expect(!String(describing: model.content).contains("link(\"github\")"))
+
+    model.follow(
+      options: CanopyAccountOptions(returnURL: Self.returnURL),
+      onOutcome: { latest.outcomes.append($0) })
+    model.end(.sessionEnded)
+
+    #expect(model.options.returnURL == Self.returnURL)
+    #expect(first.outcomes.isEmpty)
+    #expect(latest.outcomes == [.sessionEnded])
+  }
+
+  @Test("with the return address passed later, a provider is offered to link")
+  func followsNewReturnURL() async throws {
+    let calls = try AccountStubCalls(overview: Self.held(["password"]))
+    let model = AccountModel(
+      calls: calls, options: CanopyAccountOptions(), platform: FormPlatform.current,
+      deviceLanguages: ["en"], timeZone: TimeZone(identifier: "UTC") ?? .current)
+
+    await model.load()
+    model.follow(options: CanopyAccountOptions(returnURL: Self.returnURL), onOutcome: { _ in })
+
+    #expect(String(describing: model.content).contains("link(\"github\")"))
   }
 
   @Test("unlink: unlinked and said; the last way to sign in cannot be unlinked")
@@ -538,6 +581,45 @@ struct AccountChangesModelTests {
     await model.run(.proveWithPasskey)
 
     #expect(model.state == AccountState(.addWebAuthn(passkey: true, failed: false)))
+  }
+
+  @Test("an Environment with no passkeys for this app withdraws every passkey control")
+  func passkeysUnavailable() async throws {
+    let (model, calls, _) = try await loaded(Self.held(["webauthn", "totp"]))
+
+    calls.refusals.withLock {
+      $0["step_up_passkey"] = AccountStubCalls.refusal(SignInModel.passkeysUnavailable, status: 403)
+    }
+    await model.run(.openChange(.addSecondFactor))
+    model.perform(.chooseStepUpProof(.webauthn))
+    await model.run(.proveWithPasskey)
+
+    #expect(model.platform == FormPlatform(passkeys: false, webAuthn: false))
+    #expect(!String(describing: model.content).contains("proveWithPasskey"))
+    #expect(
+      !String(describing: model.content).contains("chooseStepUpProof(Canopy.SecondProof.webauthn)"))
+  }
+
+  @Test("adding a key refused as passkeys unavailable withdraws every passkey control")
+  func addKeyPasskeysUnavailable() async throws {
+    let (model, calls, _) = try await loaded(Self.held(["totp"]))
+
+    calls.refusals.withLock {
+      $0["add_security_key"] = AccountStubCalls.refusal(
+        SignInModel.passkeysUnavailable, status: 403)
+    }
+    await model.run(.openChange(.addSecondFactor))
+    model.fields.code = "123456"
+    await model.run(.proveStepUp)
+    model.perform(.openSecurityKeySetup)
+
+    #expect(model.state?.page == .addWebAuthn(passkey: false, failed: false))
+
+    model.fields.factorLabel = "Key"
+    await model.run(.addKey(passkey: false))
+
+    #expect(model.platform == FormPlatform(passkeys: false, webAuthn: false))
+    #expect(model.state?.page == .addWebAuthn(passkey: false, failed: true))
   }
 
   @Test("removing a method: proven, removed and said, the proof dropped")

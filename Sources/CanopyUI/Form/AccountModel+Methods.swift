@@ -227,7 +227,7 @@ extension AccountModel {
         }
       }
 
-      let name = typed.factorLabel.trimmingCharacters(in: .whitespaces)
+      let name = typed.factorLabel.trimmingCharacters(in: .whitespacesAndNewlines)
 
       try await self.added(
         codes: result.recoveryCodes, notice: .noticeMethodAdded,
@@ -242,7 +242,7 @@ extension AccountModel {
       return
     }
 
-    let name = fields.factorLabel.trimmingCharacters(in: .whitespaces)
+    let name = fields.factorLabel.trimmingCharacters(in: .whitespacesAndNewlines)
 
     guard !name.isEmpty else {
       if !busy {
@@ -265,6 +265,7 @@ extension AccountModel {
           throw error
         }
 
+        self.withdrawPasskeysIfUnavailable(error)
         self.go(AccountState(.addWebAuthn(passkey: passkey, failed: true)))
 
         return

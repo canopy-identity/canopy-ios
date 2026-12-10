@@ -28,7 +28,8 @@ Each released version's section is the body of its GitHub Release, verbatim.
   `returnURL` single sign-on and social sign-in need, and a Cancel control;
   `CanopyFormAppearance` lays the app's colors, corner radius, fonts and
   logo over the Environment's look; `onOutcome` reports `.signedIn`,
-  `.cancelled` or `.failed`. The branding's support, terms and privacy links
+  `.cancelled` or `.failed`. Options and an `onOutcome` passed as the view is
+  drawn again are the ones used from then on. The branding's support, terms and privacy links
   and the attribution mark are drawn under the form; only its notice and
   footer content are not. An app that draws its own form leaves the library
   out and compiles none of it.
@@ -42,7 +43,12 @@ Each released version's section is the body of its GitHub Release, verbatim.
   devices, asking the person to prove it's them first as the hosted pages
   do. `CanopyAccountOptions` sets the language, the screen it opens on, the
   `returnURL` linking comes back to and `onScreenChange`; `onOutcome` reports
-  `.sessionEnded` or `.signedOutEverywhere`.
+  `.sessionEnded` or `.signedOutEverywhere`. Options and an `onOutcome` passed
+  as the view is drawn again are the ones used from then on. When Canopy
+  answers that passkeys cannot run for the app, every passkey and security
+  key control is withdrawn; closing the browser sheet while linking leaves
+  the person on the screen to prove it's them again; names and key names are
+  sent without the spaces and line breaks around them.
 - `CanopyDirectClient`, for an app that draws its own sign-in form and signs
   people in through Canopy's Direct API with a publishable key marked native.
   It signs in with a password, an emailed code, single sign-on, a social
@@ -107,6 +113,13 @@ Each released version's section is the body of its GitHub Release, verbatim.
   between words: at the largest text sizes a word too wide for its button is
   drawn smaller, down to half its size, rather than broken across two lines
   ("Contin" over "ue"). Words that fit are drawn as before.
+- In the forms, a heading's words (the screen's heading, a section's title, a
+  setup step's title and the title over a list of problems) wrap only between
+  words the same way, and the account form's Security and Profile tab labels
+  stay whole on their one line, drawn as much smaller as they must be to fit,
+  rather than stopping at half their size and being cut short with an
+  ellipsis. The icon beside a tab's label keeps its size. At the default text
+  size nothing changes.
 
 ## [0.3.0] - 2026-12-05
 

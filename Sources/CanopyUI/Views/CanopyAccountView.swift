@@ -17,6 +17,7 @@ import SwiftUI
 public struct CanopyAccountView: View {
   let options: CanopyAccountOptions
   let appearance: CanopyFormAppearance
+  let onOutcome: @MainActor (CanopyAccountOutcome) -> Void
 
   @StateObject private var model: AccountModel
 
@@ -26,11 +27,12 @@ public struct CanopyAccountView: View {
   ///   - client: The client the person is signed in with, the one the rest of the app reads the
   ///     session from.
   ///   - options: The language, the screen it opens on and the return address linking a social
-  ///     account comes back to. A new language shows the form's words in it, on the screen it is
-  ///     on.
+  ///     account comes back to. New options passed as the form is drawn again are used from then
+  ///     on: a new language shows the form's words in it, on the screen it is on.
   ///   - appearance: What the app lays over the Environment's look.
   ///   - onOutcome: Called on the main actor, once, when there is no session to show, the session
-  ///     ends while the form is open, or the person signs out everywhere.
+  ///     ends while the form is open, or the person signs out everywhere. The callback passed as
+  ///     the form was last drawn is the one called.
   public init(
     client: CanopyDirectClient,
     options: CanopyAccountOptions = CanopyAccountOptions(),
@@ -39,12 +41,15 @@ public struct CanopyAccountView: View {
   ) {
     self.options = options
     self.appearance = appearance
+    self.onOutcome = onOutcome
     _model = StateObject(
       wrappedValue: AccountModel(calls: client, options: options, onOutcome: onOutcome))
   }
 
   /// The form's content.
   public var body: some View {
+    let _ = model.follow(options: options, onOutcome: onOutcome)
+
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(FormWindowReader { model.window = $0 })

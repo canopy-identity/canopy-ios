@@ -104,23 +104,32 @@ struct AlertWords: View {
   let theme: ResolvedTheme
   let text: String
   let weight: Int
+  /// Whether the words wrap only between words, as a title's do.
+  let wholeWords: Bool
 
   private var scale = FormScale()
 
-  init(theme: ResolvedTheme, text: String, weight: Int) {
+  init(theme: ResolvedTheme, text: String, weight: Int, wholeWords: Bool = false) {
     self.theme = theme
     self.text = text
     self.weight = weight
+    self.wholeWords = wholeWords
   }
 
   var body: some View {
     let alerts = theme.metrics.alerts
     let size = scale(alerts.fontSize)
+    let words = Text(text).font(theme.body(size, weight))
 
-    Text(text)
-      .font(theme.body(size, weight))
-      .lineSpacing(ResolvedTheme.lineSpacing(size: size, lineHeight: alerts.lineHeight))
-      .multilineTextAlignment(.leading)
-      .fixedSize(horizontal: false, vertical: true)
+    Group {
+      if wholeWords {
+        words.wholeWords(text)
+      } else {
+        words
+      }
+    }
+    .lineSpacing(ResolvedTheme.lineSpacing(size: size, lineHeight: alerts.lineHeight))
+    .multilineTextAlignment(.leading)
+    .fixedSize(horizontal: false, vertical: true)
   }
 }
