@@ -125,6 +125,7 @@ struct ButtonBlockView: View {
 
     return Text(text)
       .font(theme.body(size, buttons.fontWeight))
+      .wholeWords(text)
       .lineSpacing(
         ResolvedTheme.lineSpacing(
           size: size, lineHeight: lineHeight ?? theme.metrics.text.lineHeight)

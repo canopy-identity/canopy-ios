@@ -39,6 +39,19 @@ extension ResolvedTheme {
   }
 }
 
+extension Text {
+  /// `text`'s words wrapping only between words: where a word is wider than the space, all of
+  /// them are drawn smaller, down to `ResolvedTheme.Button.leastScale`, so that word stays whole,
+  /// never broken as "Contin" over "ue". Words that fit are drawn as they would be without it.
+  ///
+  /// SwiftUI shrinks text only when its lines are limited, and then shrinks it rather than break
+  /// a word; a limit of one line for each character is one no wrapping between words reaches.
+  func wholeWords(_ text: String) -> some View {
+    minimumScaleFactor(ResolvedTheme.Button.leastScale)
+      .lineLimit(max(1, text.count))
+  }
+}
+
 extension View {
   /// Text in `font` and `color`, its lines `lineHeight` apart as CSS measures it.
   func formText(

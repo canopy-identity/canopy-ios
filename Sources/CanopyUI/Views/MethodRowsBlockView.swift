@@ -45,9 +45,11 @@ private struct MethodRowView: View {
         VStack(alignment: .leading, spacing: ResolvedTheme.Method.detailGap) {
           Text(row.title)
             .font(theme.body(scale(rows.titleFontSize), rows.titleFontWeight))
+            .wholeWords(row.title)
             .foregroundStyle(theme.colors.text.color)
           Text(row.detail)
             .font(theme.body(scale(rows.detailFontSize)))
+            .wholeWords(row.detail)
             .foregroundStyle(theme.colors.textMuted.color)
         }
         .multilineTextAlignment(.leading)

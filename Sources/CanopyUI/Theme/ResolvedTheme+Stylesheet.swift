@@ -114,6 +114,10 @@ extension ResolvedTheme {
     static let disabledOpacity: Double = 0.5
     /// `.hp-button--social{line-height:1.3}`
     static let socialLineHeight: Double = 1.3
+    /// How far a button's, a link's or a method row's words shrink so that none of its words is
+    /// broken across lines at the largest text sizes, as far as a code shrinks to stay on its
+    /// line; the stylesheet has no rule for it.
+    static let leastScale: CGFloat = 0.5
   }
 
   /// Links and the lines between the parts of a screen.

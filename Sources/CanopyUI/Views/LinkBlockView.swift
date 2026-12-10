@@ -36,6 +36,7 @@ struct LinkBlockView: View {
         Text(link.label)
           .font(theme.body(points, links.fontWeight))
           .underline()
+          .wholeWords(link.label)
           .multilineTextAlignment(.center)
           .fixedSize(horizontal: false, vertical: true)
       }

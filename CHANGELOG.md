@@ -81,6 +81,8 @@ Each released version's section is the body of its GitHub Release, verbatim.
 - `CanopyError.signupFieldProblems` names each sign-up field a sign-up,
   profile completion, invitation or profile change refused, as
   `SignupFieldProblem`s.
+- `RefusalDetails.effectiveTo`: when the access an invitation offered ended,
+  as an ISO 8601 time, for an invitation refused with `invite.window_ended`.
 - Public types for what the Direct API answers, such as `DirectIdentity`,
   `DirectAuthConfig`, `AccountProfile` and `AccountSession`, generated from
   Canopy's OpenAPI document, and `SignupAnswer` for a sign-up field's answer.
@@ -94,6 +96,17 @@ Each released version's section is the body of its GitHub Release, verbatim.
   `status` and `retryAfterSeconds` is unchanged.
 - `SessionSnapshot` carries `identity`, the person `CanopyDirectClient` last
   heard Canopy name. It is `nil` on `CanopyClient`.
+
+### Fixed
+
+- With `CanopyFormAppearance(accent:)`, the forms' main button's pressed fill,
+  the secondary button's pressed fill and the selected and tinted panels are
+  derived from the app's accent on the card in use, as Canopy derives them
+  from the Environment's own color, rather than keeping the Environment's.
+- In the forms, a button's, a link's and a method row's words wrap only
+  between words: at the largest text sizes a word too wide for its button is
+  drawn smaller, down to half its size, rather than broken across two lines
+  ("Contin" over "ue"). Words that fit are drawn as before.
 
 ## [0.3.0] - 2026-12-05
 

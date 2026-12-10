@@ -160,6 +160,56 @@ struct ResolvedThemeTests {
     #expect(resolved.colors.line == ThemeColor("#e4e4e7"))
   }
 
+  @Test("a dark accent is pressed lightened toward white, as the palette derives the hover")
+  func accentPressedDark() throws {
+    let teal = try #require(HexColor("#0f766e"))
+    let resolved = ResolvedTheme(
+      theme: try FormFixtures.theme(), environmentScheme: .light, width: Self.wide,
+      appearance: CanopyFormAppearance(accent: CanopyColorPair(teal.color)))
+
+    // `brandPalette("#0f766e")` gives the hover `#358c85`, where the theme's own is `#297ed4`.
+    #expect(resolved.colors.buttonPressed == ThemeColor("#358c85"))
+  }
+
+  @Test("a light accent is pressed darkened toward black")
+  func accentPressedLight() throws {
+    let mint = try #require(HexColor("#5eead4"))
+    let resolved = ResolvedTheme(
+      theme: try FormFixtures.theme(), environmentScheme: .light, width: Self.wide,
+      appearance: CanopyFormAppearance(accent: CanopyColorPair(mint.color)))
+
+    #expect(resolved.colors.buttonPressed == ThemeColor("#53cebb"))
+  }
+
+  @Test("the selected tints follow the accent on the card in use")
+  func accentTints() throws {
+    let teal = try #require(HexColor("#0f766e"))
+    let cream = try #require(HexColor("#fef3c7"))
+    let onTheme = ResolvedTheme(
+      theme: try FormFixtures.theme(), environmentScheme: .light, width: Self.wide,
+      appearance: CanopyFormAppearance(accent: CanopyColorPair(teal.color)))
+    let onApp = ResolvedTheme(
+      theme: try FormFixtures.theme(), environmentScheme: .light, width: Self.wide,
+      appearance: CanopyFormAppearance(
+        accent: CanopyColorPair(teal.color), surface: CanopyColorPair(cream.color)))
+
+    // The palette's tints of `#0f766e` on the theme's white card, and on the app's cream one.
+    #expect(onTheme.colors.tint == ThemeColor("#eef5f5"))
+    #expect(onTheme.colors.tintStrong == ThemeColor("#cfe4e2"))
+    #expect(onApp.colors.tint == ThemeColor("#edeac1"))
+  }
+
+  @Test("with no accent every state is the theme's")
+  func noAccentShades() throws {
+    let resolved = ResolvedTheme(
+      theme: try FormFixtures.theme(), environmentScheme: .light, width: Self.wide)
+    let light = try FormFixtures.theme().light
+
+    #expect(resolved.colors.buttonPressed == ThemeColor(light.buttonHover))
+    #expect(resolved.colors.tint == ThemeColor(light.tint))
+    #expect(resolved.colors.tintStrong == ThemeColor(light.tintStrong))
+  }
+
   @Test("a color pair draws its own color in each look")
   func colorPair() throws {
     let appearance = CanopyFormAppearance(accent: CanopyColorPair(light: .blue, dark: .orange))

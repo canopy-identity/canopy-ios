@@ -301,12 +301,6 @@ struct ResolvedTheme {
 
     var colors = ResolvedColors(scheme == .dark ? theme.dark : theme.light)
 
-    if let accent = appearance.accent?.color(for: scheme) {
-      colors.button = .app(accent)
-      colors.focus = .app(accent)
-      colors.link = .app(accent)
-    }
-
     if let buttonText = appearance.buttonText?.color(for: scheme) {
       colors.buttonText = .app(buttonText)
     }
@@ -321,6 +315,19 @@ struct ResolvedTheme {
 
     if let text = appearance.text?.color(for: scheme) {
       colors.text = .app(text)
+    }
+
+    // The shades the theme derives from its own button color are derived again from the app's,
+    // on the card in use, so no state keeps the Environment's color.
+    if let accent = appearance.accent?.color(for: scheme) {
+      let shades = AccentShades(accent: accent, card: colors.surface)
+
+      colors.button = .app(accent)
+      colors.buttonPressed = shades.pressed
+      colors.focus = .app(accent)
+      colors.link = .app(accent)
+      colors.tint = shades.tint
+      colors.tintStrong = shades.tintStrong
     }
 
     self.colors = colors
