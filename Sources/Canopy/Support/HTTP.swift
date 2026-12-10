@@ -65,12 +65,13 @@ struct URLSessionTransport: HTTPTransport {
 
 /// How the SDK reads answers: every failure becomes a `CanopyError`, never a decoding error.
 enum HTTPReading {
-  /// Send `request`; no answer at all is `unreachable`.
+  /// Send `request`, named by the SDK's `User-Agent` unless it names its own; no answer at all
+  /// is `unreachable`.
   static func send(_ request: HTTPRequest, over transport: any HTTPTransport) async throws
     -> HTTPResponse
   {
     do {
-      return try await transport.send(request)
+      return try await transport.send(ClientAgent.applied(to: request))
     } catch is CancellationError {
       throw CancellationError()
     } catch {
@@ -95,7 +96,8 @@ enum HTTPReading {
         code: "server_error",
         description: nil,
         status: response.status,
-        retryAfterSeconds: retryAfter(of: response)
+        retryAfterSeconds: retryAfter(of: response),
+        details: nil
       )
     }
 
@@ -123,8 +125,28 @@ enum HTTPReading {
       code: failure?["code"]?.stringValue ?? "server_error",
       description: failure?["message"]?.stringValue,
       status: response.status,
-      retryAfterSeconds: retryAfter(of: response)
+      retryAfterSeconds: retryAfter(of: response),
+      details: details(of: failure?["data"])
     )
+  }
+
+  /// What a refusal's `error.data` names that a caller acts on: the sign-up fields refused, or
+  /// when an invitation's access ended. A `data` of another shape names nothing.
+  static func details(of data: JSONValue?) -> RefusalDetails? {
+    guard let data else {
+      return nil
+    }
+
+    let effectiveTo = data["effective_to"]?.stringValue
+    let fields = (try? JSONEncoder().encode(data)).flatMap {
+      try? JSONDecoder().decode(SignupFieldsRefusalData.self, from: $0)
+    }
+
+    guard fields != nil || effectiveTo != nil else {
+      return nil
+    }
+
+    return RefusalDetails(signupFields: fields?.fields ?? [], effectiveTo: effectiveTo)
   }
 
   /// A failed answer from the token or revocation endpoint: the OAuth shape (`error` a string)
@@ -136,7 +158,8 @@ enum HTTPReading {
         code: code,
         description: body["error_description"]?.stringValue,
         status: response.status,
-        retryAfterSeconds: retryAfter(of: response)
+        retryAfterSeconds: retryAfter(of: response),
+        details: nil
       )
     }
 

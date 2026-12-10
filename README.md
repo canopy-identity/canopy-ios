@@ -1,6 +1,6 @@
 # Canopy SDK for iOS
 
-Sign people in to an iPhone app with [Canopy](https://canopy-io.com), through Canopy's hosted login in the system browser, keep their session in the Keychain, and decide what each screen shows from the person's permissions.
+Sign people in to an iPhone app with [Canopy](https://canopy-io.com), through Canopy's hosted login in the system browser or a form of your own, keep their session in the Keychain, and decide what each screen shows from the person's permissions.
 
 ## Which package
 
@@ -14,10 +14,12 @@ Sign people in to an iPhone app with [Canopy](https://canopy-io.com), through Ca
 Add the package by its repository address, `https://github.com/canopy-identity/canopy-ios`, at an exact version. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.3.0")
+.package(url: "https://github.com/canopy-identity/canopy-ios", exact: "0.4.0")
 
 // and in your target's dependencies:
 .product(name: "Canopy", package: "canopy-ios")
+// and, for the ready-made sign-in form:
+.product(name: "CanopyUI", package: "canopy-ios")
 ```
 
 In an Xcode project, add the same address with Xcode's Add Package Dependencies command and an exact version rule.
@@ -124,6 +126,135 @@ try await canopy.signIn(SignInOptions(organization: organization.id))
 try await canopy.signIn(SignInOptions(prompt: .login))
 ```
 
+## Direct API
+
+When the app draws its own sign-in form, `CanopyDirectClient` signs the person in through Canopy's Direct API instead of the browser. It needs a publishable key marked native, which receives the refresh token in the response body ([Native & Mobile Apps](https://canopy-io.com/docs/authentication/native-apps) shows how to register one). The refresh token is kept in the Keychain, readable after the device's first unlock and never moved to another device; the access token is held in memory only.
+
+```swift
+import Canopy
+
+let canopy = CanopyDirectClient(
+  publishableKey: "<native publishable key>",
+  baseURL: URL(string: "https://auth.canopy-io.com")!,
+  onSessionEnd: { error in
+    // The session ended on its own: show the sign-in screen.
+  }
+)
+
+// At launch: restore the session kept from the last run.
+_ = try await canopy.start()
+
+// From your sign-in form.
+switch try await canopy.signInWithPassword(email: email, password: password) {
+case .signedIn(let identity, _, _, _):
+  print("Signed in as \(identity.email)")
+case .mfaRequired(let challengeToken, _, _, _):
+  // Ask for a code, then:
+  _ = try await canopy.verifyMfaCode(challengeToken: challengeToken, factor: .totp, code: code)
+case .mfaEnrollmentRequired, .profileCompletionRequired, .verifyEmail:
+  break  // Show the step's screen.
+}
+```
+
+**Drawing the form**
+
+- `getConfig()` reads the Environment's sign-in methods, sign-up fields, languages and branding. `getText(language:form:)` reads the form's wording in a language, and `getTheme()` its colors, fonts and corner radius, so a native form can look like the hosted one. Each is read once and held, and asked again with its `ETag`.
+- `solveCaptcha()` answers Canopy's proof-of-work CAPTCHA on the device and returns the `captchaToken` a sign-in, sign-up or emailed code takes when the configuration requires one. The work takes a moment, off the main actor; cancelling the task stops it.
+
+**Signing in**
+
+- Each step answers a `SignInStep`: `signedIn` once a session is open, or the next thing the person owes: `mfaRequired` (answer with `verifyMfaCode`, or `sendMfaEmailCode` first, or `verifyMfaWebAuthn` with a security key or passkey), `mfaEnrollmentRequired` (`enrollTotp`, or `enrollWebAuthn` for a new key), `profileCompletionRequired` (`completeProfile`) or `verifyEmail`. A refusal throws a `CanopyError`.
+- `signInWithPassword`, `requestEmailCode` and `signInWithEmailCode`, `signInWithPasskey`, `signUp`, and `signInWithSsoRecoveryCode` start a sign-in. `organization` starts the session inside an organization, and `switchOrganization(_:)` moves a session into another.
+- Single sign-on and social sign-in leave the app: `signInWithSso` and `signInWithSocial` open the browser sheet and finish the sign-in, answering a `DirectSignInResult`. To open the address yourself, `ssoSignInURL` and `socialSignInURL` return it, and `start(url:)` finishes the sign-in from the address the app is opened with. The `state` is checked either way. `resolveSso(email:)` says whether an address signs in through single sign-on.
+- A refused sign-up, profile completion, invitation or profile change names each field it refused in `signupFieldProblems`: the field's `key`, why (`code`, such as `required` or `tooLong`) and the limit it broke, so the form can mark each one.
+- `verifyEmail`, `verifyEmailCode`, `resendVerificationEmail`, `requestPasswordReset`, `requestPasswordResetCode`, `resetPassword` and `resetPasswordWithCode` cover the email links and codes. `getInvitation` and `acceptInvitation` take an invitation.
+- `signOut()` forgets the session, then asks Canopy to end it with the refresh token. Whatever Canopy answers, the person is signed out here; only no answer at all throws, since the session may still stand at Canopy.
+
+**The remembered device.** When the person answers a second factor with `rememberDevice: true` (`verifyMfaCode`, `verifyMfaWebAuthn`), Canopy remembers the device for the Environment's trusted-device days, and the SDK keeps that remembered device for the app, in a Keychain item of its own apart from the session. It goes with every password, emailed-code, passkey and single sign-on sign-in, so the person is not asked for the second factor again; it is one per app, sent whoever signs in, and Canopy honours it only for the person it was given to. Signing out, the session ending and the app quitting leave it. It is forgotten when its time runs out, when a newer remembered device replaces it, and when `revokeAllTrustedDevices()` succeeds; revoking one device with `revokeTrustedDevice(id:)` forgets nothing here.
+
+**Passkeys and security keys.** `signInWithPasskey`, `verifyMfaWebAuthn`, `enrollWebAuthn`, `addSecurityKey`, `addSignInPasskey` and `stepUpWithPasskey` open the system's prompt, which offers the person's passkeys and security keys together. The person dismissing it, or holding no key that answers, throws `passkey_cancelled`; a device that cannot run it throws `passkey_failed`. Passkeys saved in iCloud Keychain need iOS 16; on iOS 15 a security key is the key the person can use.
+
+With the native key, Canopy runs each passkey call under the domain iOS trusts your app with, and accepts an answer only from your own apps:
+
+- **Which domain.** The Environment's own **Relying-party id**, once its domain serves the files that name your apps and you turn on **Use this domain for passkeys in phone apps** beside it; otherwise its active custom auth domain, which serves those files itself. For the iOS app, the file is the domain's `/.well-known/apple-app-site-association`, naming the app under `webcredentials`; **Phone app files**, under the Environment's **Passkey relying party**, shows what to add to it. Add `webcredentials:<that domain>` to the app's Associated Domains entitlement too: without it, the system refuses every prompt and the call throws `passkey_failed`.
+- **Which apps.** Fill in **iOS team ID** and **iOS bundle ID** in the **Phone app** group of one of the Environment's active public OAuth clients. Canopy accepts a passkey answer only from an app named there.
+- **Whether to offer them.** `getConfig().nativePasskeysAvailable` is `true` when the Environment has a domain for its phone apps and an active public OAuth client names one. Offer passkeys in your form only while it is `true`. Otherwise every passkey call throws `CanopyError.refused` with the code `auth.native_passkeys_unavailable` (`status` 403), and a second-factor challenge offers no passkey.
+- **Which passkeys.** A passkey works only on the domain it was made for, so the app is offered the person's passkeys made for its domain, such as one made on your website when its **Relying-party id** is the same domain, and not one made for another domain.
+
+**The session.** `getAccessToken()`, `refresh()`, `getSnapshot()`, `changes()`, `getAccessTokenClaims()`, the permission checks and `listOrganizations()` work as they do on `CanopyClient`. `getIdentity()` returns the person Canopy last named, and the snapshot carries it as `identity`.
+
+**The person's account.** Signed in, the client reads and changes the person's own account: `getProfile` and `updateProfile` (with the profile's `version`), `getSecurity`, `changePassword`, `setPassword`, `requestEmailChange` and `confirmEmailChange`, `listSessions` and the `revoke…Session…` calls, `listMfaFactors`, `startTotpEnrollment`, `verifyTotpEnrollment`, `removeMfaFactor` and `regenerateRecoveryCodes`, `addSecurityKey` and `addSignInPasskey`, the trusted devices, and `listLinkedAccounts`, `linkSocialAccount` and `unlinkSocialAccount`. A sensitive change can ask for a recent second factor: `stepUpWithTotp`, `stepUpWithRecoveryCode`, `stepUpWithPassword`, `stepUpWithEmailCode` or `stepUpWithPasskey` proves one, and the client sends the proof with the calls that ask for one until it expires.
+
+## Sign-in form
+
+`CanopyUI` is a second library in the package: the sign-in and sign-up form, drawn with the platform's own views in the Environment's look and wording, signing people in through a `CanopyDirectClient`. It covers what the hosted pages do in an app: signing in by password, emailed code, passkey, single sign-on or a social provider, signing up, verifying the address, resetting the password, a second factor and setting one up, recovery codes, the profile answers owed, and invitations. An app that draws its own form leaves the library out and compiles none of it.
+
+```swift
+import Canopy
+import CanopyUI
+
+struct SignInScreen: View {
+  let client: CanopyDirectClient
+
+  var body: some View {
+    CanopySignInView(client: client) { outcome in
+      if case .signedIn = outcome {
+        // Show the app.
+      }
+    }
+  }
+}
+```
+
+The form fills the space it is given, draws its own background and scrolls, so it can be pushed, shown full screen, presented as a sheet or placed in a layout. It never dismisses itself. In a UIKit app, `CanopySignInViewController` is the same form in a hosting controller:
+
+```swift
+let form = CanopySignInViewController(
+  client: client, options: CanopySignInOptions(showsCancel: true)
+) { [weak self] _ in
+  self?.dismiss(animated: true)
+}
+present(form, animated: true)
+```
+
+- **Where it opens.** `start` is `.signIn`, `.signUp`, or `.link(url)` for an email verification, password reset or invitation link the app was opened with. Changing it starts the form over there.
+- **Options.** `CanopySignInOptions` sets the `language` (else the device's first language the Environment offers, else its default), the `organization` to sign straight into, the `returnURL` for single sign-on and social sign-in, `showsCancel` to draw a Cancel control for a sheet, and `onScreenChange`, called with each `CanopySignInScreen` the form moves to.
+- **Appearance.** The form wears the Environment's branding. `CanopyFormAppearance` lays the app's own values over it: `colorScheme` to force the light or dark look, `accent`, `buttonText`, `background`, `surface` and `text` as `CanopyColorPair`s, `controlRadius` and `cardRadius`, `headingFontFamily` and `bodyFontFamily` (families the app bundles), and a `logo`.
+- **The outcome.** `onOutcome` is called on the main actor with `.signedIn(identity:mfaEnrollmentPending:)` once a session is open, `.cancelled` when the person presses Cancel, or `.failed(error)` when the form could not load its configuration, wording or look; it then shows a way to try again. Every other refusal stays inside the form. The session is the client's, kept as for any other sign-in.
+- **What it reads from the Environment.** `getConfig()` for the ways in, the sign-up fields, the languages and whether a CAPTCHA is required, which the form solves on the device before each request that needs one; `getText` for the wording, with right-to-left languages drawn mirrored; and `getTheme()` for the colors, fonts, corner radius and logo. Changing any of them in the Developer Console changes the form with no app release.
+- **Single sign-on and social sign-in.** These open the system browser sheet and need `returnURL`: one of the Environment's SSO return URLs, such as `com.example.app:/sso`. Without it the form leaves those buttons out, and a debug build stops on an assertion naming `CanopySignInOptions.returnURL`. Closing the sheet returns to the same screen.
+- **Passkeys.** The form offers a passkey button, and the person's passkeys above the keyboard of the email field, when the Environment signs in with passkeys, `nativePasskeysAvailable` is `true` and the device runs iOS 16 or later; the app needs the Associated Domains entry described under [Direct API](#direct-api). A second factor and setting one up take a security key on iOS 15 too.
+- **Under the card.** The support, terms and privacy links the branding sets (`supportURL`, `termsURL`, `privacyURL`) are drawn under the form as on the hosted pages, each opening in the browser or in Mail, followed by the attribution mark while `attribution` is `true`. The branding's notice and footer content (`noticeHtml`, `footerHtml`) alone are not drawn: put what they say in your own screen around the form.
+
+## Account form
+
+`CanopyAccountView` is the account form from the same library: the person's security settings and profile, drawn like the sign-in form for the person signed in on a `CanopyDirectClient`. It covers what the hosted account pages do in an app: changing the password or setting a first one, changing the address with the code emailed to it, adding and removing a passkey to sign in with, second factors (an authenticator app, a security key) and new recovery codes, linking and unlinking social accounts, the sessions and trusted devices, and the profile with the Environment's own fields.
+
+```swift
+struct AccountScreen: View {
+  let client: CanopyDirectClient
+
+  var body: some View {
+    CanopyAccountView(
+      client: client, options: CanopyAccountOptions(returnURL: URL(string: "com.example.app:/sso"))
+    ) { _ in
+      // The session ended: show sign-in.
+    }
+  }
+}
+```
+
+In a UIKit app, `CanopyAccountViewController` is the same form in a hosting controller. Like the sign-in form it fills the space it is given, scrolls, and never dismisses itself.
+
+- **Options.** `CanopyAccountOptions` sets the `language`, the `initialScreen` (`.security` or `.profile`), the `returnURL` linking a social account comes back to, and `onScreenChange`, called with each `CanopyAccountScreen` the form moves to. Without `returnURL` no provider is offered to link.
+- **The outcome.** `onOutcome` is called once, on the main actor, with `.sessionEnded` when there is no session to show or it ends while the form is open, and `.signedOutEverywhere` when the person signs out everywhere with this device included. The form then shows that it stopped and goes nowhere. Every refusal, a lost connection included, stays inside the form.
+- **Proving it's you.** A sensitive change asks first, as on the hosted pages: a second factor the person holds (a passkey through the system's prompt, a code from the authenticator app or a recovery code), else the current password, else a code emailed to their address. The proof is kept for the changes that follow and dropped when the form leaves the screen.
+- **Passkeys and security keys.** Adding a passkey to sign in with is offered only while `nativePasskeysAvailable` is `true` and the device runs iOS 16 or later; a security key works on iOS 15 too. The app needs the Associated Domains entry described under [Direct API](#direct-api).
+- **An authenticator app.** Setting one up opens the authenticator app on this device with its `otpauth://` link, or gives the key to copy into it; there is no QR code to scan on the phone that would read it.
+- **Recovery codes.** New codes are shown once, with Copy and the share sheet, and the form moves on only when the person ticks that they saved them.
+- **Profile saves.** A save sends the version the profile was read at, so a profile changed elsewhere in the meantime is said rather than overwritten.
+- **What it reads from the Environment.** `getConfig()`, `getText(form: .account)` for the account form's wording, and `getTheme()`, as the sign-in form does; `CanopyFormAppearance` lays the app's own values over the look.
+
 ## Permissions
 
 ```swift
@@ -148,11 +279,15 @@ let answers = try await canopy.checkPermissions(checks)
 
 These checks decide what a screen shows. Your API still verifies the access token and authorizes every request it receives.
 
+## The device the session names
+
+Every request the SDK makes carries a `User-Agent` naming the app, the device and the SDK: `<app name>/<app version> (<device>; <system> <system version>) Canopy-iOS/<SDK version>`, such as `FieldNotes/2.4 (iPhone; iOS 18.2) Canopy-iOS/0.4.0`. The app's name is its display name, else its bundle name, else its bundle identifier, with spaces and anything an HTTP header cannot hold left out. Canopy records it on the sessions and remembered devices `CanopyDirectClient` signs in, so the account form, the hosted account pages and your own lists of sessions name the phone's own session ("iOS", on a phone's icon) rather than an unknown device.
+
 ## Errors
 
 A failure is a `CanopyError`, carrying the same error codes as Canopy's other SDKs, with two exceptions: closing the browser sheet throws `CancellationError`, and a Keychain that cannot be read, as before the device's first unlock, throws `KeychainTokenStore.Failure`. Branch on `code`, never on a description.
 
-- `refused`: Canopy answered and refused, or the client refused what it was handed. `code` is an OAuth error (`invalid_grant`, `login_required`), the API's error code (`request.rate_limited`), or the client's own (`state_mismatch`, `invalid_token`, `invalid_issuer`, `server_error`, `session_changed`). `status` and `retryAfterSeconds` come from the response, and `needsSignIn` is true when the person has to sign in through the hosted pages: show your sign-in button rather than trying again silently.
+- `refused`: Canopy answered and refused, or the client refused what it was handed. `code` is an OAuth error (`invalid_grant`, `login_required`), the API's error code (`request.rate_limited`), or the client's own (`state_mismatch`, `invalid_token`, `invalid_issuer`, `server_error`, `session_changed`, and on `CanopyDirectClient` `session_revoked`, `login_required`, `captcha_unsupported`, `passkey_cancelled` and `passkey_failed`). `status` and `retryAfterSeconds` come from the response, `details` carries what else the refusal named (read it through `signupFieldProblems`), and `needsSignIn` is true when the person has to sign in through the hosted pages: show your sign-in button rather than trying again silently.
 - `unreachable`: no answer could be read from Canopy.
 - `unsupportedRedirectURI`: the redirect or sign-out address cannot receive an answer on this device, such as an `https` address before iOS 17.4.
 
@@ -170,7 +305,7 @@ swift test
 
 `swift test` runs on a Mac with no simulator: the package supports macOS 12 and later for that. [CONTRIBUTING.md](CONTRIBUTING.md) has the full set of checks, regenerating the generated files, and releasing.
 
-**How it stays in step with the API.** The types the SDK reads from and sends to Canopy are generated from the same [OpenAPI documents](https://canopy-io.com/openapi) that render Canopy's API reference, and CI fails when the committed types no longer match them. The session conformance cases Canopy publishes are committed beside the tests the same way, and the tests replay each one through `CanopyClient`.
+**How it stays in step with the API.** The types the SDK reads from and sends to Canopy are generated from the same [OpenAPI documents](https://canopy-io.com/openapi) that render Canopy's API reference, and CI fails when the committed types no longer match them. The session conformance cases Canopy publishes are committed beside the tests the same way, and the tests replay each one through `CanopyClient`; the Direct API conformance cases are replayed through `CanopyDirectClient`.
 
 ## License
 

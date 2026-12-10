@@ -13,11 +13,6 @@ struct OrganizationList {
   var generation = 0
 }
 
-private struct OrganizationPage: Decodable {
-  let items: [IdentityOrganizationResponse]
-  let pagination: PageMeta?
-}
-
 extension Session {
   /// The organizations, asking the API only when nothing is held.
   func listOrganizations() async throws -> [Organization] {
@@ -87,7 +82,7 @@ extension Session {
 
     while true {
       let answer = try await apiRequest(
-        OrganizationPage.self,
+        PageEnvelope<IdentityOrganizationResponse>.self,
         path: "/v1/identity/auth/organizations?page=\(page)&take=\(OrganizationList.pageSize)"
           + "&sort_by=name&order=asc",
         token: token,
@@ -97,7 +92,7 @@ extension Session {
 
       list += answer.items.map(Organization.init)
 
-      if page >= (answer.pagination?.pageCount ?? 1) {
+      if page >= (answer.pagination.pageCount) {
         return list
       }
 

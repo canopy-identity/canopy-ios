@@ -67,7 +67,8 @@ actor DiscoveryCache {
         code: "invalid_issuer",
         description: "\(url.absoluteString) answered \(response.status). Check the issuer.",
         status: response.status,
-        retryAfterSeconds: nil
+        retryAfterSeconds: nil,
+        details: nil
       )
     }
 
