@@ -85,6 +85,25 @@ import Testing
 #endif
 
 #if canImport(AppKit)
+  /// `host` drawn into pixels at twice its size in points, whatever the screen this runs on: a
+  /// screen's own scale is 1 on a machine with no display, where a one-point line falls across
+  /// two pixel rows, and phones draw at 2 and 3.
+  @MainActor
+  private func pixels(of host: NSView) throws -> NSBitmapImageRep {
+    let scale: CGFloat = 2
+    let rep = try #require(
+      NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int((host.bounds.width * scale).rounded(.up)),
+        pixelsHigh: Int((host.bounds.height * scale).rounded(.up)), bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .calibratedRGB,
+        bytesPerRow: 0, bitsPerPixel: 0))
+
+    rep.size = host.bounds.size
+    host.cacheDisplay(in: host.bounds, to: rep)
+
+    return rep
+  }
+
   /// The fieldset's legend stands in its top border, as a browser draws a `legend`: the border
   /// runs through the legend's middle, not above it, and breaks for the legend and its padding,
   /// on the leading side in either direction.
@@ -107,11 +126,7 @@ import Testing
       host.frame = CGRect(origin: .zero, size: host.fittingSize)
       host.layoutSubtreeIfNeeded()
 
-      let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-
-      host.cacheDisplay(in: host.bounds, to: rep)
-
-      return rep
+      return try pixels(of: host)
     }
 
     /// The first pixel row, from the top, where the column `x` points in stops being clear.
@@ -217,10 +232,7 @@ import Testing
       host.frame = CGRect(origin: .zero, size: host.fittingSize)
       host.layoutSubtreeIfNeeded()
 
-      let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-
-      host.cacheDisplay(in: host.bounds, to: rep)
-
+      let rep = try pixels(of: host)
       let first = try #require(Self.extent(rep, x: Self.width / 4))
       let second = try #require(Self.extent(rep, x: Self.width * 3 / 4))
 
