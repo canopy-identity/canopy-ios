@@ -32,6 +32,14 @@ jobs:
       # The Xcode this repository is developed and verified with. The image
       # carries several; its default can change between image updates.
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      # Where the generated files are checked against. A pull request into
+      # development, and a push to it, read https://staging.canopy-io.com,
+      # which Canopy publishes from its own development branch, so SDK work
+      # can follow an API change that has merged there but not been released.
+      # Everything else, a release pull request into main and the release
+      # workflow's call included, reads production: an SDK is released only
+      # against what production serves.
+      CANOPY_PUBLISHED_ORIGIN: ${{ (github.base_ref == 'development' || github.ref == 'refs/heads/development') && 'https://staging.canopy-io.com' || 'https://canopy-io.com' }}
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -55,10 +63,16 @@ jobs:
         run: swift build --package-path Tools
 
       # Fails when a committed generated file no longer matches what Canopy
-      # publishes. Skips (exit 0, loudly) when a source cannot be reached, so
-      # a network blip does not read as "the API changed".
+      # publishes at CANOPY_PUBLISHED_ORIGIN above. Skips (exit 0, loudly) when
+      # a source cannot be reached, so a network blip does not read as "the API
+      # changed".
       - name: Generated files match what Canopy publishes
         run: swift run --package-path Tools generate --check
+        env:
+          CANOPY_OAUTH_SPEC_URL: ${{ env.CANOPY_PUBLISHED_ORIGIN }}/openapi/oauth.json
+          CANOPY_PORTAL_SPEC_URL: ${{ env.CANOPY_PUBLISHED_ORIGIN }}/openapi/portal.json
+          CANOPY_SESSION_CONFORMANCE_URL: ${{ env.CANOPY_PUBLISHED_ORIGIN }}/conformance/session.json
+          CANOPY_DIRECT_CONFORMANCE_URL: ${{ env.CANOPY_PUBLISHED_ORIGIN }}/conformance/direct.json
 
       # The SDK must stay dependency-free: anything that appears here is a
       # supply-chain surface every app that installs it inherits.
