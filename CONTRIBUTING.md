@@ -156,6 +156,22 @@ A generated Swift file's header names the published URL whatever it was read
 from, so generating from a local copy and checking against the URL compare the
 content alone.
 
+### Which address CI checks against
+
+CI sets all four overrides to the address that matches the branch:
+
+- A pull request into `development`, and a push to it, read
+  `https://staging.canopy-io.com`, which Canopy publishes from its own
+  `development` branch on every merge. A change that follows an API change can
+  merge here before Canopy releases it.
+- Everything else, a pull request into `main` and the release included, reads
+  `https://canopy-io.com`. An SDK is released only once production serves what
+  it was generated from.
+
+To run the staging check locally, set each override to the same path under
+`https://staging.canopy-io.com`, for example
+`CANOPY_PORTAL_SPEC_URL=https://staging.canopy-io.com/openapi/portal.json swift run --package-path Tools generate --check`.
+
 ## After a Canopy deploy
 
 A Canopy deploy that changes what this SDK reads makes the committed files
