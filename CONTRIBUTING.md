@@ -206,7 +206,14 @@ until the SDK is declared stable.
    empty "Unreleased" above it. Merge it into `development`.
 3. **Open a `release:` pull request from `development` into `main` and merge
    it with a merge commit.**
-4. **Tag the merge commit on `main` and push the tag:**
+4. **Walk the sandbox on the candidate before tagging.** In the `canopy`
+   repository, Claude walks `runbooks/journeys/ios_sandbox_test.md` Parts 0 to
+   12 ("Agent walk" in that file says how), with the sandbox pinned to the merge commit on `main` (its Part 0 says how),
+   and records the result with its screenshots on the release's OPS ticket.
+   A failure is fixed by pull request and the walk repeated. Nothing is
+   tagged until the walk passes: it is the only check that runs this SDK on
+   a device.
+5. **Tag the merge commit on `main` and push the tag:**
 
    ```bash
    git fetch origin
