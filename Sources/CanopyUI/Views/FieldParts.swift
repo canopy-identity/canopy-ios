@@ -81,6 +81,7 @@ struct FieldFrame<Box: View>: View {
   let perform: (FormAction) -> Void
   @ViewBuilder let box: () -> Box
 
+  @Environment(\.revealField) private var revealField
   private var scale = FormScale()
 
   init(
@@ -114,10 +115,12 @@ struct FieldFrame<Box: View>: View {
       }
 
       box()
+        .revealFrame(revealField.map(RevealPart.box))
         .padding(.top, CGFloat(fields.labelGap))
 
       if let error {
         FieldErrorLine(theme: theme, text: error)
+          .revealFrame(revealField.map(RevealPart.error))
           .padding(.top, CGFloat(fields.errorGap))
       }
 
