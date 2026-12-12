@@ -201,12 +201,24 @@ extension Screens {
       required ? link(t(.loginUseDifferentEmail), .useDifferentEmail) : nil,
     ].compactMap { $0 }
 
+    // An address already filled in, by the lookup or a refused password, is not typed again:
+    // focus goes to the button, so whatever the person types next (often the password they were
+    // about to type) lands in no field, never shown in the plain-text Work email.
+    let focus: FocusTarget =
+      if page.ssoRecoveryOpen {
+        .field(.code)
+      } else if fields.email.isEmpty || notFound != nil {
+        .field(.email)
+      } else {
+        .button(.continueWithSso)
+      }
+
     return (
       way([.field(email), .button(button(t(.loginContinueWithSso), .continueWithSso))], "sso")
         + [
           .blocks([.disclosure(recovery)] + (links.isEmpty ? [] : [.links(links)]), ways: [])
         ],
-      page.ssoRecoveryOpen ? .field(.code) : .field(.email)
+      focus
     )
   }
 

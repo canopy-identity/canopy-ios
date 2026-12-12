@@ -674,6 +674,22 @@ struct SignInScreensTests {
     #expect(email.note == nil)
   }
 
+  @Test("single sign-on, focus: Work email only while it is empty or refused, else Continue")
+  func ssoFocus() throws {
+    let flow = try Self.flow(sso: true)
+    let filled = FormFields(email: Self.email)
+
+    #expect(
+      try Self.draw(Self.login(LoginPage(view: .sso, ssoEmail: Self.email)), flow, fields: filled)
+        .focus == .button(.continueWithSso))
+    #expect(
+      try Self.draw(Self.login(LoginPage(view: .sso, ssoNotFound: true)), flow, fields: filled)
+        .focus == .field(.email))
+    #expect(
+      try Self.draw(Self.login(LoginPage(view: .sso, ssoRecoveryOpen: true)), flow, fields: filled)
+        .focus == .field(.code))
+  }
+
   @Test("single sign-on, recovery code: the disclosure open on the code")
   func ssoRecovery() throws {
     let flow = try Self.flow(sso: true)

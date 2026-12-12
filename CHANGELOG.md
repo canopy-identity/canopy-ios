@@ -9,6 +9,14 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+### Fixed
+
+- The sign-in form no longer puts focus in **Work email** when it opens the
+  single sign-on step with the address already filled in, as it does when
+  leaving **Email** finds an organization that signs in with single sign-on
+  only. No field takes the keyboard then, so a password typed straight after
+  the address is never entered, and shown, in that plain-text field.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
