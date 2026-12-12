@@ -675,6 +675,8 @@ struct SignInModelTests {
 
     #expect(page.view == .sso)
     #expect(calls.counts.current.lookups.filter { $0 == "wren@thornbury.test" }.count == 1)
+    // The password the person goes on to type must not land in the plain-text Work email.
+    #expect(model.content?.focus == .button(.continueWithSso))
   }
 
   @Test("leaving the email field with the address last looked up does not ask again")
