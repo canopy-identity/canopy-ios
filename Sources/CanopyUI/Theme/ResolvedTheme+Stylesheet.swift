@@ -326,6 +326,8 @@ extension ResolvedTheme {
     static let fontSize: CGFloat = 12
     static let paddingBlock: CGFloat = 1
     static let paddingInline: CGFloat = 8
+    /// One line of the badge's text, as a share of its font size: the system font's own spacing.
+    static let lineHeight: CGFloat = 1.2
   }
 
   /// Rows in one bordered list. `.hp-rows`, `.hp-row`, `.hp-rows__foot`

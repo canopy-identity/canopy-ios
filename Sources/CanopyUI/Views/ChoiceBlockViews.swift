@@ -208,6 +208,7 @@ struct ChoiceCardView: View {
   let block: ChoiceBlock
   let perform: (FormAction) -> Void
 
+  @Environment(\.dynamicTypeSize) private var typeSize
   private var scale = FormScale()
 
   init(theme: ResolvedTheme, block: ChoiceBlock, perform: @escaping (FormAction) -> Void) {
@@ -221,42 +222,59 @@ struct ChoiceCardView: View {
     let size = scale(theme.metrics.text.fontSize)
     let detail = scale(ResolvedTheme.Choice.detailFontSize)
 
+    let tile = FormSymbol.image(block.icon, size: scale(ResolvedTheme.Choice.iconGlyph))
+      .foregroundStyle(theme.colors.link.color)
+      .frame(width: side, height: side)
+      .formPanel(
+        fill: theme.colors.tint, line: theme.colors.tintStrong, radius: theme.radius.panel)
+
     Button {
       perform(block.action)
     } label: {
-      HStack(alignment: .top, spacing: ResolvedTheme.Choice.gap) {
-        FormSymbol.image(block.icon, size: scale(ResolvedTheme.Choice.iconGlyph))
-          .foregroundStyle(theme.colors.link.color)
-          .frame(width: side, height: side)
-          .formPanel(
-            fill: theme.colors.tint, line: theme.colors.tintStrong, radius: theme.radius.panel)
-
-        VStack(alignment: .leading, spacing: ResolvedTheme.Choice.detailGap) {
-          Text(block.title)
-            .formText(
-              theme.body(size, ResolvedTheme.Weight.strong), size: size, color: theme.colors.text,
-              lineHeight: theme.metrics.text.lineHeight)
-          Text(block.detail)
-            .formText(
-              theme.body(detail), size: detail, color: theme.colors.textMuted,
-              lineHeight: theme.metrics.text.lineHeight)
+      // At the accessibility sizes the tile stands above the words, which then take the card's
+      // whole width.
+      VStack(alignment: .leading, spacing: ResolvedTheme.Choice.gap) {
+        if typeSize.isAccessibilitySize {
+          tile
         }
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
 
-        FormSymbol.image(
-          FormSymbol.chevronForward, size: scale(ResolvedTheme.Choice.chevronSize),
-          pointsAlongLine: true
-        )
-        .foregroundStyle(theme.colors.textMuted.color)
-        .padding(.top, ResolvedTheme.Choice.chevronLift)
+        HStack(alignment: .top, spacing: ResolvedTheme.Choice.gap) {
+          if !typeSize.isAccessibilitySize {
+            tile
+          }
+
+          words(size: size, detail: detail)
+
+          FormSymbol.image(
+            FormSymbol.chevronForward, size: scale(ResolvedTheme.Choice.chevronSize),
+            pointsAlongLine: true
+          )
+          .foregroundStyle(theme.colors.textMuted.color)
+          .padding(.top, ResolvedTheme.Choice.chevronLift)
+        }
       }
       .padding(ResolvedTheme.Choice.padding)
       .contentShape(Rectangle())
     }
     .buttonStyle(ChoiceStyle(theme: theme))
     .accessibilityElement(children: .combine)
+  }
+
+  private func words(size: CGFloat, detail: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: ResolvedTheme.Choice.detailGap) {
+      Text(block.title)
+        .wholeWords(block.title)
+        .formText(
+          theme.body(size, ResolvedTheme.Weight.strong), size: size, color: theme.colors.text,
+          lineHeight: theme.metrics.text.lineHeight)
+      Text(block.detail)
+        .formText(
+          theme.body(detail), size: detail, color: theme.colors.textMuted,
+          lineHeight: theme.metrics.text.lineHeight)
+    }
+    .multilineTextAlignment(.leading)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 

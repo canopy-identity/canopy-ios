@@ -16,6 +16,19 @@ Each released version's section is the body of its GitHub Release, verbatim.
   leaving **Email** finds an organization that signs in with single sign-on
   only. No field takes the keyboard then, so a password typed straight after
   the address is never entered, and shown, in that plain-text field.
+- In `CanopyUI`, the focused field stays above the keyboard. The form scrolls
+  so the field, its error and the button its Return presses all show where
+  they fit, and the error banner at the top of the form where the screen
+  shows its error there. Where they do not fit (the largest text sizes,
+  landscape on a small phone), the box being typed in and its error show,
+  and a text area keeps its cursor line in view. The buttons in a row of
+  actions, such as **Update password**, count as the field's button too.
+- In `CanopyUI`, the first and last name fields keep focus, and the keyboard,
+  when the phone turns.
+- In `CanopyUI`, at the accessibility text sizes the method picker and the
+  tabs wrap by whole words with the icon above the words, badges wrap rather
+  than push the page past the screen's edge, and the unsaved-change dot sits
+  on the first line of its note.
 
 ## [0.4.0] - 2026-12-09
 
