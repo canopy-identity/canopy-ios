@@ -926,6 +926,28 @@ struct AccountChangesModelTests {
     #expect(model.fields.code.isEmpty)
   }
 
+  @Test("a new method is named as sign-in's setup names it; a passkey's name starts empty")
+  func defaultNames() async throws {
+    let (model, _, _) = try await loaded()
+
+    await model.run(.openChange(.addSecondFactor))
+    model.fields.currentPassword = "secret"
+    await model.run(.submitFirstProof)
+    await model.run(.startAuthenticatorSetup)
+
+    #expect(model.fields.factorLabel == FormFixtures.said(.mfaEnrollTotpDefaultName))
+
+    model.show(AccountState(.addMethod))
+    model.perform(.openSecurityKeySetup)
+
+    #expect(model.fields.factorLabel == FormFixtures.said(.mfaEnrollWebauthnDefaultName))
+
+    model.show(AccountState(.addMethod))
+    model.go(AccountState(.addWebAuthn(passkey: true, failed: false)))
+
+    #expect(model.fields.factorLabel.isEmpty)
+  }
+
   @Test("an app with no name, or no code, is stopped before it is sent, marked as required")
   func authenticatorUnnamed() async throws {
     let (model, calls, _) = try await loaded()
@@ -934,6 +956,7 @@ struct AccountChangesModelTests {
     model.fields.currentPassword = "secret"
     await model.run(.submitFirstProof)
     await model.run(.startAuthenticatorSetup)
+    model.fields.factorLabel = ""
     model.fields.code = "123456"
     await model.run(.verifyAuthenticator)
 
@@ -965,6 +988,7 @@ struct AccountChangesModelTests {
 
     model.show(AccountState(.addMethod))
     model.perform(.openSecurityKeySetup)
+    model.fields.factorLabel = ""
     await model.run(.addKey(passkey: false))
 
     #expect(calls.calls("add_security_key").isEmpty)
