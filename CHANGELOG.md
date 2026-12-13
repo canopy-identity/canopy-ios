@@ -11,6 +11,11 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ### Fixed
 
+- In `CanopyUI`, the account form names a new authenticator app
+  **Authenticator app** and a new security key **Security key** in **Name
+  this method**, in the language shown, as setting one up during sign-in
+  does, so the person may keep the name or change it. A passkey's name still
+  starts empty.
 - In `CanopyUI`, the account form's **Discard** and **Save** stay in reach
   while **Profile** has changes to save: where the save bar's place is below
   the room the screen shows, the bar is drawn at the foot of that room, above
