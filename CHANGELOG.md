@@ -11,6 +11,13 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ### Fixed
 
+- In `CanopyUI`, the account form's **Discard** and **Save** stay in reach
+  while **Profile** has changes to save: where the save bar's place is below
+  the room the screen shows, the bar is drawn at the foot of that room, above
+  the keyboard while it is up, with the focused field above it, and goes back
+  to its place once the changes are saved or discarded. Where the bar would
+  take more than half the room, at the largest text sizes or in landscape on
+  a small phone, it stays in its place and is reached by scrolling.
 - The sign-in form no longer puts focus in **Work email** when it opens the
   single sign-on step with the address already filled in, as it does when
   leaving **Email** finds an organization that signs in with single sign-on
