@@ -187,6 +187,10 @@ private struct ScreenBody: View {
   @State private var keyboardTop: CGFloat?
   /// The stretch the focused field's reveal scrolls to.
   @State private var reveal: FieldReveal.Plan?
+  /// Where the save bar's place stands, kept out of the drawing, and the bar as the screen draws
+  /// it, redrawn only when that changes.
+  @State private var saveBarPlace = SaveBarPlaceStore()
+  @State private var saveBar: SaveBarPin.State?
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -210,6 +214,11 @@ private struct ScreenBody: View {
             .background(RevealTarget(plan: reveal))
             .coordinateSpace(name: FieldReveal.space)
             .onPreferenceChange(RevealFrames.self) { frames.rects = $0 }
+            .onPreferenceChange(SaveBarPlaceKey.self) {
+              saveBarPlace.place = $0
+              pinSaveBar()
+            }
+            .environment(\.saveBarPinned, saveBar?.pinned == true)
         }
         .background(
           GeometryReader { proxy in
@@ -219,6 +228,11 @@ private struct ScreenBody: View {
         .onPreferenceChange(RevealWindow.self) { window = $0 }
         .modifier(KeyboardTop(top: $keyboardTop))
         .modifier(DismissesKeyboardOnScroll())
+        .onChange(of: room) { _ in pinSaveBar() }
+
+        if let saveBar, saveBar.pinned {
+          pinnedSaveBar(saveBar.place)
+        }
 
         // The compact card stands at the top of the screen: the strip under the status bar wears
         // the card's ground.
@@ -237,7 +251,8 @@ private struct ScreenBody: View {
       // size changes, or the screen answers with the same field focused.
       .task(
         id: RevealTrigger(
-          focused: focused, room: room, typeSize: typeSize, request: focusRequest)
+          focused: focused, room: room, kept: saveBar?.kept ?? .zero, typeSize: typeSize,
+          request: focusRequest)
       ) {
         await keepAboveKeyboard(scroller, returns: returns)
       }
@@ -360,6 +375,33 @@ private struct ScreenBody: View {
     KeyboardEdge.room(window: window, keyboardTop: keyboardTop)
   }
 
+  /// The foot of what the column shows on the screen, above the keyboard while it is up.
+  private var foot: CGFloat {
+    window.minY + room
+  }
+
+  /// Decides again whether the save bar is pinned, from its place and the room.
+  private func pinSaveBar() {
+    let next = SaveBarPin.state(saveBarPlace.place, room: room, foot: foot)
+
+    if next != saveBar {
+      saveBar = next
+    }
+  }
+
+  /// The save bar at the foot of the room, where its place in the form stood.
+  private func pinnedSaveBar(_ place: SaveBarPlace) -> some View {
+    GeometryReader { proxy in
+      let origin = proxy.frame(in: .global).origin
+
+      SaveBarBlockView(theme: theme, block: place.block, pinned: true, perform: handle)
+        .frame(width: place.frame.width, height: place.frame.height)
+        .offset(
+          x: place.frame.minX - origin.x,
+          y: foot - SaveBarPin.gap - place.frame.height - origin.y)
+    }
+  }
+
   private var sections: [[Block]] {
     content.drawnSections
   }
@@ -417,17 +459,28 @@ private struct ScreenBody: View {
       return
     }
 
-    let submit = returns[focused]?.submit ?? ScreenFields.mainAction(content.blocks)
+    var submit = returns[focused]?.submit ?? ScreenFields.mainAction(content.blocks)
+    // The save bar kept at the foot of the room: the field shows above it, and its Save is in
+    // reach there.
+    let kept = saveBar?.kept ?? .zero
+
+    if kept > .zero, submit == saveBar?.place.block.save?.action {
+      submit = nil
+    }
 
     guard
-      let plan = FieldReveal.plan(
-        focused: focused, frames: frames.rects, submit: submit, room: room)
+      var plan = FieldReveal.plan(
+        focused: focused, frames: frames.rects, submit: submit, room: room - kept)
     else {
       withAnimation {
         scroller.scrollTo(ScreenAnchor.field(focused))
       }
 
       return
+    }
+
+    if !plan.fromTop {
+      plan.rect.size.height += kept
     }
 
     reveal = plan
@@ -463,6 +516,7 @@ private struct KeyboardTop: ViewModifier {
 private struct RevealTrigger: Equatable {
   let focused: FieldKey?
   let room: CGFloat
+  let kept: CGFloat
   let typeSize: DynamicTypeSize
   let request: Int
 }

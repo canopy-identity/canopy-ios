@@ -623,14 +623,27 @@ struct SaveBarBlockView: View {
   let theme: ResolvedTheme
   let block: SaveBarBlock
   let perform: (FormAction) -> Void
+  /// The copy the screen draws at the foot of the room (`SaveBarPin`), rather than the bar in its
+  /// place in the form.
+  let pinned: Bool
 
   @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.saveBarPinned) private var drawnPinned
   private var scale = FormScale()
 
-  init(theme: ResolvedTheme, block: SaveBarBlock, perform: @escaping (FormAction) -> Void) {
+  init(
+    theme: ResolvedTheme, block: SaveBarBlock, pinned: Bool = false,
+    perform: @escaping (FormAction) -> Void
+  ) {
     self.theme = theme
     self.block = block
+    self.pinned = pinned
     self.perform = perform
+  }
+
+  /// Discard and Save are offered, or the save is out: the bar is kept in reach.
+  private var pins: Bool {
+    block.discard != nil || block.save != nil || block.saving
   }
 
   /// Amber while something is unsaved or the save is out.
@@ -669,6 +682,12 @@ struct SaveBarBlockView: View {
     .padding(.trailing, bar.paddingTrailing)
     .frame(maxWidth: .infinity, minHeight: scale(bar.minHeight), alignment: .leading)
     .formPanel(fill: fill, line: edge, radius: theme.radius.panel)
+    // The form scrolls under the pinned bar: its tint stands on the card's surface.
+    .background(
+      RoundedRectangle(cornerRadius: theme.radius.panel, style: .continuous)
+        .fill(colors.surface.color)
+    )
+    .modifier(SaveBarPlaceMark(block: block, says: !pinned && pins, empty: !pinned && drawnPinned))
   }
 
   private var note: some View {
@@ -731,14 +750,43 @@ struct SaveBarBlockView: View {
     if !buttons.isEmpty {
       HStack(spacing: ResolvedTheme.SaveBar.actionsGap) {
         ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
-          ButtonBlockView(
+          let view = ButtonBlockView(
             theme: theme, block: button, small: true, stretched: fullWidth, perform: perform
           )
-          .revealFrame(.button(button.action))
-          .id(button.isMain ? ScreenAnchor.main : ScreenAnchor.button(button.action))
+
+          // The pinned copy is drawn over the scrolling column, never scrolled to.
+          if pinned {
+            view
+          } else {
+            view
+              .revealFrame(.button(button.action))
+              .id(button.isMain ? ScreenAnchor.main : ScreenAnchor.button(button.action))
+          }
         }
       }
     }
+  }
+}
+
+/// The save bar's place in the form: said to the screen while the bar has changes to save, and
+/// left empty while the screen draws the bar pinned.
+private struct SaveBarPlaceMark: ViewModifier {
+  let block: SaveBarBlock
+  let says: Bool
+  let empty: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .background(
+        GeometryReader { proxy in
+          Color.clear.preference(
+            key: SaveBarPlaceKey.self,
+            value: says ? SaveBarPlace(block: block, frame: proxy.frame(in: .global)) : nil)
+        }
+      )
+      .opacity(empty ? 0 : 1)
+      .allowsHitTesting(!empty)
+      .accessibilityHidden(empty)
   }
 }
 
