@@ -2,7 +2,7 @@ import Foundation
 
 /// The part of an issuer's OpenID Connect discovery document the client uses. Read loosely
 /// rather than as the published `OpenIdConfigurationResponse`, which requires every one of its
-/// eighteen fields: only these five are needed, and an issuer that does not offer revocation or
+/// nineteen fields: only these five are needed, and an issuer that does not offer revocation or
 /// an end-session endpoint can still sign a person in.
 struct Discovery: Decodable, Sendable {
   let issuer: String
