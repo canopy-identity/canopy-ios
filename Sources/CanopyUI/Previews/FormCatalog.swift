@@ -19,6 +19,8 @@
       let activity: Activity?
       let signedInEmail: String?
       let now: Date
+      /// Whether the app asked for its own Cancel.
+      let showsCancel: Bool
 
       var group: String {
         String(id.split(separator: "/").first ?? "")
@@ -28,10 +30,12 @@
         String(id.split(separator: "/").dropFirst().joined(separator: "/"))
       }
 
-      /// The screen, as the describers draw it with `typed` in its fields.
-      func content(_ typed: FormFields, showsCancel: Bool = false) -> ScreenContent {
+      /// The screen, as the describers draw it with `typed` in its fields, with Cancel where
+      /// `showsCancel` says, or where the state's app asked for one when it says nothing.
+      func content(_ typed: FormFields, showsCancel: Bool? = nil) -> ScreenContent {
         Screens(
-          flow: flow, fields: typed, activity: activity, showsCancel: showsCancel,
+          flow: flow, fields: typed, activity: activity,
+          showsCancel: showsCancel ?? self.showsCancel,
           signedInEmail: signedInEmail, now: now
         ).describe(state)
       }
@@ -175,15 +179,15 @@
       return [
         LoadEntry(id: "load/loading", status: .loading, themed: true),
         LoadEntry(id: "load/loading-plain", status: .loading, themed: false),
-        LoadEntry(id: "load/failed", status: .failed(worded, showsCancel: false), themed: true),
+        LoadEntry(id: "load/failed", status: .failed(worded, showsCancel: true), themed: true),
         LoadEntry(
-          id: "load/failed-cancel", status: .failed(worded, showsCancel: true), themed: true),
+          id: "load/failed-no-cancel", status: .failed(worded, showsCancel: false), themed: true),
         LoadEntry(
           id: "load/failed-footer", status: .failed(footed, showsCancel: false), themed: true),
         LoadEntry(
-          id: "load/failed-plain", status: .failed(plain, showsCancel: false), themed: false),
+          id: "load/failed-unthemed", status: .failed(plain, showsCancel: true), themed: false),
         LoadEntry(
-          id: "load/failed-plain-cancel", status: .failed(plain, showsCancel: true),
+          id: "load/failed-unthemed-no-cancel", status: .failed(plain, showsCancel: false),
           themed: false),
       ]
     }
@@ -209,9 +213,11 @@
       static let otpauth =
         "otpauth://totp/Example:ada%40example.test?secret=JBSWY3DPEHPK3PXP&issuer=Example"
 
-      /// The configuration with `change` applied.
+      /// The configuration with `change` applied, for an app with a return address unless
+      /// `hasReturnURL` says otherwise.
       func flow(
-        passkeysOnDevice: Bool = true, _ change: (inout [String: Any]) -> Void = { _ in }
+        passkeysOnDevice: Bool = true, hasReturnURL: Bool = true,
+        _ change: (inout [String: Any]) -> Void = { _ in }
       ) throws -> SignInFlow {
         var config = base
 
@@ -224,14 +230,15 @@
 
         return SignInFlow(
           config: decoded, words: words,
-          platform: FormPlatform(passkeys: passkeysOnDevice, webAuthn: true), hasReturnURL: true)
+          platform: FormPlatform(passkeys: passkeysOnDevice, webAuthn: true),
+          hasReturnURL: hasReturnURL)
       }
 
       /// Adds `state` under its name, with `variant` after `~` where the name is taken.
       mutating func add(
         _ state: SignInState, _ flow: SignInFlow, variant: String? = nil,
         fields: FormFields = FormFields(), activity: FormAction? = nil,
-        signedInEmail: String? = nil
+        signedInEmail: String? = nil, showsCancel: Bool = false
       ) {
         let name = FormCatalog.stateName(state)
         let id = variant.map { "\(name)~\($0)" } ?? name
@@ -240,7 +247,7 @@
           Entry(
             id: id, state: state, flow: flow, fields: fields,
             activity: activity.map { Activity(action: $0) }, signedInEmail: signedInEmail,
-            now: now))
+            now: now, showsCancel: showsCancel))
       }
 
       /// The configuration with the branding's `links` and `attribution` set.
@@ -363,6 +370,14 @@
           $0["password_login_enabled"] = false
           $0["allow_self_signup"] = false
         }
+        let nothing = try flow {
+          $0["password_login_enabled"] = false
+          $0["email_otp_login_enabled"] = false
+          $0["passkey_login_enabled"] = false
+          $0["sso_login_enabled"] = false
+          $0["allow_self_signup"] = false
+          $0["social_providers"] = [[String: Any]]()
+        }
         let typed = FormFields(email: Self.email, password: "correct horse")
 
         func login(_ page: LoginPage, alert: FormMessage? = nil) -> SignInState {
@@ -438,6 +453,19 @@
         add(
           login(LoginPage(view: .sso, ssoRecoveryOpen: true)), sso,
           fields: FormFields(email: Self.email))
+
+        // The app's own Cancel, an app with no return address (no single sign-on or social
+        // buttons), and an Environment offering no way to sign in.
+        add(login(LoginPage(view: .password)), password, variant: "cancel", showsCancel: true)
+        add(
+          login(LoginPage(view: .password)),
+          try flow(hasReturnURL: false) {
+            $0["allow_self_signup"] = true
+            $0["email_otp_login_enabled"] = true
+            $0["passkey_login_enabled"] = true
+            $0["social_providers"] = Self.providers
+          }, variant: "no-return-url")
+        add(login(LoginPage(view: .sso)), nothing, variant: "nothing")
       }
 
       // MARK: Sign up
@@ -627,6 +655,13 @@
         add(
           SignInState(.mfaChallenge(challenge(.webauthn, every) { $0.webauthnFailed = true })), flow
         )
+        // A challenge that offers only a key the device cannot use: the way back, and why.
+        add(
+          SignInState(.mfaChallenge(challenge(.webauthn, []))),
+          try self.flow {
+            $0["mfa_trusted_device_days"] = 30
+            $0["native_passkeys_available"] = false
+          }, variant: "unsupported")
       }
 
       // MARK: Setting up a factor
@@ -663,6 +698,10 @@
         add(enroll(.webauthn, [.webauthn]), flow)
         add(enroll(.webauthn, [.totp, .webauthn]), flow)
         add(enroll(.webauthn, [.webauthn]) { $0.webauthnFailed = true }, flow)
+        // Only a key is offered, on a device that cannot add one: why, and the way back.
+        add(
+          enroll(.webauthn, [.webauthn]),
+          try self.flow { $0["native_passkeys_available"] = false }, variant: "unsupported")
 
         let signedIn = SignedInStep(
           identity: try identity(), mfaEnrollmentPending: nil,
