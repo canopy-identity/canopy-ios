@@ -319,8 +319,7 @@ struct SwiftEmitter {
         indent: "  "
       )
       lines.append("  \(access)let \(swiftName): \(swiftType)")
-      codingKeys.append(
-        swiftName == key ? "    case \(swiftName)" : "    case \(swiftName) = \"\(key)\"")
+      codingKeys.append(Self.codingKey(swiftName, for: key))
     }
 
     for declaration in nested {
@@ -606,6 +605,22 @@ struct SwiftEmitter {
     "true", "false", "try", "typealias", "var", "where", "while", "for", "if", "in", "is",
     "nil", "as", "break", "continue", "defer", "do", "else", "fallthrough", "guard",
   ]
+
+  /// A `CodingKeys` case, its raw value on a line of its own when the case does not fit the
+  /// line length, as `swift format` breaks it.
+  private static func codingKey(_ swiftName: String, for key: String) -> String {
+    guard swiftName != key else {
+      return "    case \(swiftName)"
+    }
+
+    let line = "    case \(swiftName) = \"\(key)\""
+
+    guard line.count > lineLength else {
+      return line
+    }
+
+    return "    case \(swiftName) =\n      \"\(key)\""
+  }
 
   /// A description as `///` lines, wrapped to fit the line length.
   private static func documentation(_ text: String?, indent: String, separated: Bool = false)
