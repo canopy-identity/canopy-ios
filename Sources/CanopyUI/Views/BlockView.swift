@@ -31,16 +31,21 @@ struct BlockView: View {
         theme: theme, block: field, text: context.fields[text: field.key], focus: context.focus,
         onReturn: context.onReturn(field.key), perform: context.perform
       )
+      .environment(\.revealField, field.key)
+      .revealFrame(.field(field.key))
       .id(ScreenAnchor.field(field.key))
     case .codeField(let field):
       CodeFieldBlockView(
         theme: theme, block: field, text: context.fields[text: field.key], focus: context.focus,
         onReturn: context.onReturn(field.key), perform: context.perform
       )
+      .environment(\.revealField, field.key)
+      .revealFrame(.field(field.key))
       .id(ScreenAnchor.field(field.key))
     case .button(let button):
       ButtonBlockView(theme: theme, block: button, perform: context.perform)
         .accessibilityFocused(context.spoken, equals: .button(button.action))
+        .revealFrame(.button(button.action))
         .id(button.isMain ? ScreenAnchor.main : ScreenAnchor.button(button.action))
     case .actions(let buttons):
       ActionsBlockView(theme: theme, buttons: buttons, perform: context.perform)
@@ -60,12 +65,15 @@ struct BlockView: View {
     case .errorSummary(let summary):
       ErrorSummaryBlockView(theme: theme, block: summary, perform: context.perform)
         .accessibilityFocused(context.spoken, equals: .errorSummary)
+        .revealFrame(.banner)
         .id(ScreenAnchor.errorSummary)
     case .signupField(let field):
       SignupFieldBlockView(
         theme: theme, block: field, fields: context.fields, focus: context.focus,
         onReturn: context.onReturn(field.key), perform: context.perform
       )
+      .environment(\.revealField, field.key)
+      .revealFrame(.field(field.key))
       .id(ScreenAnchor.field(field.key))
     case .pair(let first, let second):
       PairBlockView(first: first, second: second, context: context)
@@ -209,6 +217,8 @@ enum ScreenAnchor: Hashable {
   case main
   case button(FormAction)
   case errorSummary
+  /// The stretch a field's reveal shows (`RevealTarget`).
+  case reveal
 }
 
 /// The passkey and provider buttons, one under another (`.hp-social`).
@@ -242,17 +252,34 @@ struct PairBlockView: View {
     let stacked =
       theme.fieldPairColumns < ResolvedTheme.Pair.columns || typeSize.isAccessibilitySize
 
-    if stacked {
-      VStack(alignment: .leading, spacing: CGFloat(theme.metrics.spacing.fieldGap)) {
-        BlockView(block: .signupField(first), context: context)
-        BlockView(block: .signupField(second), context: context)
+    let column = CGFloat(theme.metrics.spacing.fieldGap)
+    let row = CGFloat(theme.metrics.fields.pairGap)
+
+    // One layout that changes shape keeps both fields the same views, so turning the phone or
+    // changing the text size keeps the focus and the keyboard.
+    if #available(iOS 16, macOS 13, *) {
+      let layout =
+        stacked
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: column))
+        : AnyLayout(HStackLayout(alignment: .top, spacing: row))
+
+      layout {
+        fields
+      }
+    } else if stacked {
+      VStack(alignment: .leading, spacing: column) {
+        fields
       }
     } else {
-      HStack(alignment: .top, spacing: CGFloat(theme.metrics.fields.pairGap)) {
-        BlockView(block: .signupField(first), context: context)
-        BlockView(block: .signupField(second), context: context)
+      HStack(alignment: .top, spacing: row) {
+        fields
       }
     }
+  }
+
+  @ViewBuilder private var fields: some View {
+    BlockView(block: .signupField(first), context: context)
+    BlockView(block: .signupField(second), context: context)
   }
 }
 

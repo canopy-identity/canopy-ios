@@ -275,6 +275,7 @@ struct ActionsBlockView: View {
       ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
         ButtonBlockView(theme: theme, block: button, fillsRow: true, perform: perform)
           .frame(maxWidth: .infinity)
+          .revealFrame(.button(button.action))
       }
     }
     // The row takes the height of its tallest button, and each button fills it.
@@ -285,6 +286,7 @@ struct ActionsBlockView: View {
     VStack(spacing: ResolvedTheme.Actions.gap) {
       ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
         ButtonBlockView(theme: theme, block: button, perform: perform)
+          .revealFrame(.button(button.action))
       }
     }
   }

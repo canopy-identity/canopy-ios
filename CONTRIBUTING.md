@@ -69,6 +69,46 @@ catalog does not list fails (`Support/CatalogCoverage.swift`), so a new state
 is added to the catalog in the same change. The catalog is compiled in debug
 builds only.
 
+**The screen snapshots.** `ScreenSnapshotTests` draws every state the catalog
+lists with the real views on an iPhone SE (3rd generation) simulator, five
+ways (`ScreenSnapshots.Variant`), and compares each with its approved image,
+pixel by pixel:
+
+- `light` and `dark`;
+- `largest-text`: light at the largest Dynamic Type size;
+- `rtl`: light, with both forms' wording set right to left;
+- `brand`: light, in a customized Environment's look, the theme and logo in
+  the snapshots repository's `fixtures` folder.
+
+The approved images live in their own repository,
+[canopy-mobile-snapshots](https://github.com/canopy-identity/canopy-mobile-snapshots),
+under `ios/<variant>/<group>/<state>.png`, and `Tests/Snapshots/pin` names the
+commit of it this repository is checked against. The check is run by hand:
+
+```bash
+Tests/Snapshots/snapshots.sh check
+```
+
+It uses a simulator named `Canopy Snapshots` on the runtime the selected Xcode
+carries, and creates it when there is none. A state that differs, a state with
+no approved image and an approved image of no state each fail the check; the
+drawn image, the approved one and their difference are written to
+`.build/snapshots/failures`, in the same `<variant>/<group>/` layout.
+
+To accept a changed image, or a new state's:
+
+1. Draw every state into a checkout of the snapshots repository:
+   `Tests/Snapshots/snapshots.sh record <path to canopy-mobile-snapshots>`.
+   It replaces the `ios` folder, so a removed state's images go with it.
+2. Open a pull request there with the changed images.
+3. Set `Tests/Snapshots/pin` to that commit in the same pull request here.
+
+`CANOPY_SNAPSHOTS_REFERENCE=<path> Tests/Snapshots/snapshots.sh check` checks
+against a local checkout instead of the pinned commit. When the approved images
+were drawn on another runtime (`ios/rendered-with.txt`), `check` says so: text
+and controls differ between runtimes, so check and record with the Xcode and
+runtime that file names.
+
 ## Branches
 
 Feature pull requests go into `development`. A release is a pull request from
@@ -156,6 +196,22 @@ A generated Swift file's header names the published URL whatever it was read
 from, so generating from a local copy and checking against the URL compare the
 content alone.
 
+### Which address CI checks against
+
+CI sets all four overrides to the address that matches the branch:
+
+- A pull request into `development`, and a push to it, read
+  `https://staging.canopy-io.com`, which Canopy publishes from its own
+  `development` branch on every merge. A change that follows an API change can
+  merge here before Canopy releases it.
+- Everything else, a pull request into `main` and the release included, reads
+  `https://canopy-io.com`. An SDK is released only once production serves what
+  it was generated from.
+
+To run the staging check locally, set each override to the same path under
+`https://staging.canopy-io.com`, for example
+`CANOPY_PORTAL_SPEC_URL=https://staging.canopy-io.com/openapi/portal.json swift run --package-path Tools generate --check`.
+
 ## After a Canopy deploy
 
 A Canopy deploy that changes what this SDK reads makes the committed files
@@ -190,7 +246,14 @@ until the SDK is declared stable.
    empty "Unreleased" above it. Merge it into `development`.
 3. **Open a `release:` pull request from `development` into `main` and merge
    it with a merge commit.**
-4. **Tag the merge commit on `main` and push the tag:**
+4. **Walk the sandbox on the candidate before tagging.** In the `canopy`
+   repository, Claude walks `runbooks/journeys/ios_sandbox_test.md` Parts 0 to
+   12 ("Agent walk" in that file says how), with the sandbox pinned to the merge commit on `main` (its Part 0 says how),
+   and records the result with its screenshots on the release's OPS ticket.
+   A failure is fixed by pull request and the walk repeated. Nothing is
+   tagged until the walk passes: it is the only check that runs this SDK on
+   a device.
+5. **Tag the merge commit on `main` and push the tag:**
 
    ```bash
    git fetch origin

@@ -313,8 +313,22 @@ final class AccountModel: ObservableObject {
 
   // MARK: - Moving between screens
 
-  /// Show `next`. A new screen starts with nothing typed; the profile opens on what is saved,
-  /// unless `keepTyped` keeps what the person had after a refused save.
+  /// The name a method set up on `page` starts with, as sign-in's setup names it: an
+  /// authenticator app's and a security key's; a passkey's starts empty, for the person to say
+  /// which device holds it.
+  private func defaultFactorLabel(_ page: AccountPage) -> String {
+    switch page {
+    case .addTotp:
+      return words?.get(.mfaEnrollTotpDefaultName) ?? ""
+    case .addWebAuthn(passkey: false, _):
+      return words?.get(.mfaEnrollWebauthnDefaultName) ?? ""
+    default:
+      return ""
+    }
+  }
+
+  /// Show `next`. A new screen starts with nothing typed but a new method's name; the profile
+  /// opens on what is saved, unless `keepTyped` keeps what the person had after a refused save.
   func go(_ next: AccountState, keepTyped: Bool = false) {
     let previous = state
 
@@ -324,6 +338,7 @@ final class AccountModel: ObservableObject {
       fields = ProfileForm(config: config, words: words, profile: page.profile).fields
     } else if previous.map({ screen($0) != screen(next) }) ?? true, !keepTyped {
       fields = FormFields()
+      fields.factorLabel = defaultFactorLabel(next.page)
     }
 
     settingFields = false

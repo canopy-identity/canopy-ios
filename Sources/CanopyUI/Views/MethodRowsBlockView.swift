@@ -35,6 +35,9 @@ private struct MethodRowView: View {
 
   var body: some View {
     let rows = theme.metrics.methodRows
+    let title = scale(rows.titleFontSize)
+    let detail = scale(rows.detailFontSize)
+    let lineHeight = theme.metrics.text.lineHeight
 
     Button {
       perform(row.action)
@@ -42,15 +45,21 @@ private struct MethodRowView: View {
       HStack(spacing: CGFloat(rows.contentGap)) {
         tile
 
-        VStack(alignment: .leading, spacing: ResolvedTheme.Method.detailGap) {
+        VStack(
+          alignment: .leading,
+          spacing: ResolvedTheme.Method.detailGap
+            + ResolvedTheme.lineSpacing(between: title, and: detail, lineHeight: lineHeight)
+        ) {
           Text(row.title)
-            .font(theme.body(scale(rows.titleFontSize), rows.titleFontWeight))
             .wholeWords(row.title)
-            .foregroundStyle(theme.colors.text.color)
+            .formText(
+              theme.body(title, rows.titleFontWeight), size: title, color: theme.colors.text,
+              lineHeight: lineHeight)
           Text(row.detail)
-            .font(theme.body(scale(rows.detailFontSize)))
             .wholeWords(row.detail)
-            .foregroundStyle(theme.colors.textMuted.color)
+            .formText(
+              theme.body(detail), size: detail, color: theme.colors.textMuted,
+              lineHeight: lineHeight)
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)

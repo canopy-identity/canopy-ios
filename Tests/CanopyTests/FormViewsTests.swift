@@ -42,6 +42,24 @@ struct FormViewsTests {
     }
   }
 
+  @Test("the catalog holds the states the app's options and the device decide")
+  func catalogHostStates() throws {
+    let catalog = try CatalogCoverage.catalog()
+    let entry = { (id: String) in try #require(catalog.entry(id), "\(id)") }
+
+    #expect(try entry("sign-in/login-password~cancel").content(FormFields()).cancel != nil)
+    #expect(try entry("sign-in/login-password").content(FormFields()).cancel == nil)
+    #expect(try !entry("sign-in/login-password~no-return-url").flow.hasReturnURL)
+
+    for id in [
+      "sign-in/login-sso~nothing", "second-factor/webauthn~unsupported",
+    ] {
+      #expect(try entry(id).content(FormFields()).alert?.tone == .error, "\(id)")
+    }
+
+    #expect(try !entry("set-up/enroll-webauthn~unsupported").flow.platform.webAuthn)
+  }
+
   @Test("the catalog builds every account form state, each named for its state and once")
   func catalogBuildsEveryAccountState() throws {
     let catalog = try CatalogCoverage.catalog()
@@ -184,8 +202,8 @@ struct FormViewsTests {
 
     #expect(
       catalog.loads.map(\.id) == [
-        "load/loading", "load/loading-plain", "load/failed", "load/failed-cancel",
-        "load/failed-footer", "load/failed-plain", "load/failed-plain-cancel",
+        "load/loading", "load/loading-plain", "load/failed", "load/failed-no-cancel",
+        "load/failed-footer", "load/failed-unthemed", "load/failed-unthemed-no-cancel",
         "load/account-failed", "load/account-failed-plain",
       ])
 
@@ -526,6 +544,15 @@ struct FormViewsTests {
   func lineSpacing() {
     #expect(abs(ResolvedTheme.lineSpacing(size: 10, lineHeight: 1.5) - 3) < 0.0001)
     #expect(ResolvedTheme.lineSpacing(size: 10, lineHeight: 1) == 0)
+  }
+
+  @Test("two texts stand as far apart as the lines of one, half of each one's line spacing")
+  func lineSpacingBetweenTexts() {
+    #expect(
+      abs(ResolvedTheme.lineSpacing(between: 10, and: 10, lineHeight: 1.5) - 3) < 0.0001)
+    #expect(
+      abs(ResolvedTheme.lineSpacing(between: 20, and: 10, lineHeight: 1.5) - 4.5) < 0.0001)
+    #expect(ResolvedTheme.lineSpacing(between: 10, and: 10, lineHeight: 1) == 0)
   }
 
   // MARK: - What Return does

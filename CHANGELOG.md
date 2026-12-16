@@ -9,6 +9,51 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-16
+
+### Fixed
+
+- In `CanopyUI`, an alert's title, its message and the message's wrapped lines
+  are evenly spaced. Before, the message sat closer to the title than its own
+  lines did to each other. The ways to verify a sign-in take the theme's line
+  height too, as they do on the web, so each row is a little taller.
+- In `CanopyUI`, the account form names a new authenticator app
+  **Authenticator app** and a new security key **Security key** in **Name
+  this method**, in the language shown, as setting one up during sign-in
+  does, so the person may keep the name or change it. A passkey's name still
+  starts empty.
+- In `CanopyUI`, the account form's **Discard** and **Save** stay in reach
+  while **Profile** has changes to save: where the save bar's place is below
+  the room the screen shows, the bar is drawn at the foot of that room, above
+  the keyboard while it is up, with the focused field above it, and goes back
+  to its place once the changes are saved or discarded. Where the bar would
+  take more than half the room, at the largest text sizes or in landscape on
+  a small phone, it stays in its place and is reached by scrolling.
+- The sign-in form no longer puts focus in **Work email** when it opens the
+  single sign-on step with the address already filled in, as it does when
+  leaving **Email** finds an organization that signs in with single sign-on
+  only. No field takes the keyboard then, so a password typed straight after
+  the address is never entered, and shown, in that plain-text field.
+- In `CanopyUI`, the focused field stays above the keyboard. The form scrolls
+  so the field, its error and the button its Return presses all show where
+  they fit, and the error banner at the top of the form where the screen
+  shows its error there. Where they do not fit (the largest text sizes,
+  landscape on a small phone), the box being typed in and its error show,
+  and a text area keeps its cursor line in view. The buttons in a row of
+  actions, such as **Update password**, count as the field's button too.
+- In `CanopyUI`, the first and last name fields keep focus, and the keyboard,
+  when the phone turns.
+- In `CanopyUI`, at the accessibility text sizes the method picker and the
+  tabs wrap by whole words with the icon above the words, badges wrap rather
+  than push the page past the screen's edge, and the unsaved-change dot sits
+  on the first line of its note.
+- `CanopyDirectClient`'s `listSessions`, `revokeOtherSessions`,
+  `revokeAllSessions`, `listTrustedDevices` and `revokeAllTrustedDevices` are
+  described as covering the person's sessions and remembered devices in the
+  client's Environment, as Canopy does; their sessions in the Account's other
+  Environments go on. `revokeAllSessions` ends the session here with the
+  message "Every session in this Environment was ended, this one with them."
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

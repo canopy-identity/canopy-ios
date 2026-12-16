@@ -7,17 +7,22 @@ import Testing
 /// a test that draws a state the catalog does not name fails, which keeps the catalog covering
 /// every state with a test.
 enum CatalogCoverage {
-  /// The catalog over the recorded reads.
-  static func catalog() throws -> FormCatalog {
+  /// The catalog over the recorded reads, with both forms' words set right to left where asked,
+  /// as an Environment's wording sets its direction.
+  static func catalog(rightToLeft: Bool = false) throws -> FormCatalog {
     func data(_ call: String, _ caseName: String) throws -> Data {
       try JSONSerialization.data(
         withJSONObject: FormFixtures.recordedAnswer(call, inCase: caseName))
     }
 
+    func words(_ text: Data) -> Data {
+      rightToLeft ? FormCatalogView.rightToLeft(text) : text
+    }
+
     return try FormCatalog(
-      config: data("get_config", "config-reads"), text: data("get_text", "config-reads"),
+      config: data("get_config", "config-reads"), text: words(data("get_text", "config-reads")),
       theme: data("get_theme", "config-theme-reads"),
-      accountText: data("get_text", "config-reads-account"))
+      accountText: words(data("get_text", "config-reads-account")))
   }
 
   /// Every state name the catalog lists, without its variant.

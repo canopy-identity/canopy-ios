@@ -179,6 +179,19 @@ private struct ScreenBody: View {
   /// Whether the email field held focus, read when focus moves on.
   @State private var onEmail = false
   @AccessibilityFocusState private var spoken: SpokenTarget?
+  /// Where the column's fields, buttons and banner stand, kept out of the drawing: reading them
+  /// never redraws the screen.
+  @State private var frames = RevealFrameStore()
+  /// Where the scroll view stands on the screen, and the keyboard's top while it is up.
+  @State private var window: CGRect = .zero
+  @State private var keyboardTop: CGFloat?
+  /// The stretch the focused field's reveal scrolls to.
+  @State private var reveal: FieldReveal.Plan?
+  /// Where the save bar's place stands, kept out of the drawing, and the bar as the screen draws
+  /// it, redrawn only when that changes.
+  @State private var saveBarPlace = SaveBarPlaceStore()
+  @State private var saveBar: SaveBarPin.State?
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     let returns = ScreenFields.returns(content.blocks)
@@ -196,9 +209,30 @@ private struct ScreenBody: View {
           page(context)
             .frame(
               maxWidth: .infinity, minHeight: size.height,
-              alignment: theme.isCompact ? .top : .center)
+              alignment: theme.isCompact ? .top : .center
+            )
+            .background(RevealTarget(plan: reveal))
+            .coordinateSpace(name: FieldReveal.space)
+            .onPreferenceChange(RevealFrames.self) { frames.rects = $0 }
+            .onPreferenceChange(SaveBarPlaceKey.self) {
+              saveBarPlace.place = $0
+              pinSaveBar()
+            }
+            .environment(\.saveBarPinned, saveBar?.pinned == true)
         }
+        .background(
+          GeometryReader { proxy in
+            Color.clear.preference(key: RevealWindow.self, value: proxy.frame(in: .global))
+          }
+        )
+        .onPreferenceChange(RevealWindow.self) { window = $0 }
+        .modifier(KeyboardTop(top: $keyboardTop))
         .modifier(DismissesKeyboardOnScroll())
+        .onChange(of: room) { _ in pinSaveBar() }
+
+        if let saveBar, saveBar.pinned {
+          pinnedSaveBar(saveBar.place)
+        }
 
         // The compact card stands at the top of the screen: the strip under the status bar wears
         // the card's ground.
@@ -213,7 +247,13 @@ private struct ScreenBody: View {
           .accessibilityHidden(true)
         }
       }
-      .task(id: focused) {
+      // Again whenever the room changes (the keyboard rising, a turn of the device), the text
+      // size changes, or the screen answers with the same field focused.
+      .task(
+        id: RevealTrigger(
+          focused: focused, room: room, kept: saveBar?.kept ?? .zero, typeSize: typeSize,
+          request: focusRequest)
+      ) {
         await keepAboveKeyboard(scroller, returns: returns)
       }
       // The new focus from the closure's argument: the closure holds the view from before the
@@ -284,6 +324,7 @@ private struct ScreenBody: View {
 
         if let alert = content.alert {
           AlertBlockView(theme: theme, message: alert)
+            .revealFrame(alert.tone == .error ? .banner : nil)
             .padding(.top, alertGap)
         }
 
@@ -329,6 +370,38 @@ private struct ScreenBody: View {
     return hasHead || content.tabs != nil ? CGFloat(spacing.bodyGap) : .zero
   }
 
+  /// The height the column shows, above the keyboard while it is up.
+  private var room: CGFloat {
+    KeyboardEdge.room(window: window, keyboardTop: keyboardTop)
+  }
+
+  /// The foot of what the column shows on the screen, above the keyboard while it is up.
+  private var foot: CGFloat {
+    window.minY + room
+  }
+
+  /// Decides again whether the save bar is pinned, from its place and the room.
+  private func pinSaveBar() {
+    let next = SaveBarPin.state(saveBarPlace.place, room: room, foot: foot)
+
+    if next != saveBar {
+      saveBar = next
+    }
+  }
+
+  /// The save bar at the foot of the room, where its place in the form stood.
+  private func pinnedSaveBar(_ place: SaveBarPlace) -> some View {
+    GeometryReader { proxy in
+      let origin = proxy.frame(in: .global).origin
+
+      SaveBarBlockView(theme: theme, block: place.block, pinned: true, perform: handle)
+        .frame(width: place.frame.width, height: place.frame.height)
+        .offset(
+          x: place.frame.minX - origin.x,
+          y: foot - SaveBarPin.gap - place.frame.height - origin.y)
+    }
+  }
+
   private var sections: [[Block]] {
     content.drawnSections
   }
@@ -371,8 +444,8 @@ private struct ScreenBody: View {
     }
   }
 
-  /// Once the keyboard has risen, scroll the focused field into view, and on a form's last field
-  /// its main button with it.
+  /// Once the keyboard has risen, scroll the focused field into view with what `FieldReveal`
+  /// says fits beside it: its error, the error banner, the button its Return presses.
   private func keepAboveKeyboard(_ scroller: ScrollViewProxy, returns: [FieldKey: FieldReturn])
     async
   {
@@ -386,14 +459,71 @@ private struct ScreenBody: View {
       return
     }
 
-    withAnimation {
-      scroller.scrollTo(ScreenAnchor.field(focused))
+    var submit = returns[focused]?.submit ?? ScreenFields.mainAction(content.blocks)
+    // The save bar kept at the foot of the room: the field shows above it, and its Save is in
+    // reach there.
+    let kept = saveBar?.kept ?? .zero
 
-      if returns[focused]?.next == nil {
-        scroller.scrollTo(ScreenAnchor.main)
+    if kept > .zero, submit == saveBar?.place.block.save?.action {
+      submit = nil
+    }
+
+    guard
+      var plan = FieldReveal.plan(
+        focused: focused, frames: frames.rects, submit: submit, room: room - kept)
+    else {
+      withAnimation {
+        scroller.scrollTo(ScreenAnchor.field(focused))
       }
+
+      return
+    }
+
+    if !plan.fromTop {
+      plan.rect.size.height += kept
+    }
+
+    reveal = plan
+    // The target is drawn where the plan says before the screen scrolls to it.
+    try? await Task.sleep(nanoseconds: FieldReveal.drawStep)
+
+    guard !Task.isCancelled else {
+      return
+    }
+
+    withAnimation {
+      scroller.scrollTo(ScreenAnchor.reveal, anchor: plan.fromTop ? .top : nil)
     }
   }
+}
+
+/// Keeps `top` at the keyboard's top while it is up, `nil` while it is down.
+private struct KeyboardTop: ViewModifier {
+  @Binding var top: CGFloat?
+
+  func body(content: Content) -> some View {
+    #if canImport(UIKit)
+      content
+        .onReceive(KeyboardEdge.changes) { top = KeyboardEdge.top($0) }
+        .onReceive(KeyboardEdge.hides) { _ in top = nil }
+    #else
+      content
+    #endif
+  }
+}
+
+/// What a reveal runs again on.
+private struct RevealTrigger: Equatable {
+  let focused: FieldKey?
+  let room: CGFloat
+  let kept: CGFloat
+  let typeSize: DynamicTypeSize
+  let request: Int
+}
+
+/// Where the column's parts stand, held by reference so that reading them never redraws.
+private final class RevealFrameStore {
+  var rects: [RevealPart: CGRect] = [:]
 }
 
 /// The head of a screen, as `.hp-head` draws it centred: the outcome's mark, the context line,

@@ -46,6 +46,7 @@ struct TabsBlockView: View {
   let block: TabsBlock
   let perform: (FormAction) -> Void
 
+  @Environment(\.dynamicTypeSize) private var typeSize
   private var scale = FormScale()
 
   init(theme: ResolvedTheme, block: TabsBlock, perform: @escaping (FormAction) -> Void) {
@@ -76,30 +77,47 @@ struct TabsBlockView: View {
     return Button {
       perform(tab.action)
     } label: {
-      HStack(spacing: ResolvedTheme.Tabs.iconGap) {
-        FormSymbol.image(tab.icon, size: scale(ResolvedTheme.Tabs.iconSize))
-
-        Text(tab.label)
-          .font(theme.body(size, tabs.fontWeight))
-          .wholeLine()
-      }
-      .foregroundStyle((tab.current ? theme.colors.text : theme.colors.textMuted).color)
-      .padding(.vertical, ResolvedTheme.Tabs.paddingBlock)
-      .padding(.horizontal, ResolvedTheme.Tabs.paddingInline)
-      .frame(maxWidth: .infinity, minHeight: scale(tabs.minHeight))
-      .background {
-        if tab.current {
-          shape
-            .fill(theme.colors.surface.color)
-            .shadow(
-              color: .black.opacity(ResolvedTheme.Tabs.shadowOpacity),
-              radius: ResolvedTheme.Tabs.shadowRadius, y: ResolvedTheme.Tabs.shadowY)
+      label(tab, size: size)
+        .foregroundStyle((tab.current ? theme.colors.text : theme.colors.textMuted).color)
+        .padding(.vertical, ResolvedTheme.Tabs.paddingBlock)
+        .padding(.horizontal, ResolvedTheme.Tabs.paddingInline)
+        .frame(maxWidth: .infinity, minHeight: scale(tabs.minHeight))
+        .background {
+          if tab.current {
+            shape
+              .fill(theme.colors.surface.color)
+              .shadow(
+                color: .black.opacity(ResolvedTheme.Tabs.shadowOpacity),
+                radius: ResolvedTheme.Tabs.shadowRadius, y: ResolvedTheme.Tabs.shadowY)
+          }
         }
-      }
-      .contentShape(shape)
+        .contentShape(shape)
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(tab.current ? .isSelected : [])
+  }
+
+  /// At the accessibility sizes the icon stands above the label, which wraps between its words,
+  /// so both tabs stay inside the row.
+  @ViewBuilder private func label(_ tab: TabsBlock.Tab, size: CGFloat) -> some View {
+    let icon = FormSymbol.image(tab.icon, size: scale(ResolvedTheme.Tabs.iconSize))
+    let text = Text(tab.label).font(theme.body(size, theme.metrics.tabs.fontWeight))
+
+    if typeSize.isAccessibilitySize {
+      VStack(spacing: ResolvedTheme.Tabs.iconGap) {
+        icon
+
+        text
+          .wholeWords(tab.label)
+          .multilineTextAlignment(.center)
+      }
+    } else {
+      HStack(spacing: ResolvedTheme.Tabs.iconGap) {
+        icon
+
+        text.wholeLine()
+      }
+    }
   }
 }
 
@@ -122,14 +140,25 @@ struct BadgeView: View {
       ? (colors.amber.tint, colors.amber.ink, colors.amber.line)
       : (colors.tint, colors.link, colors.tintStrong)
 
+    let size = scale(ResolvedTheme.Badge.fontSize)
+    // A pill on one line. Wrapped, its corners stay as round as the one-line pill's, so the curve
+    // never cuts into the words.
+    let shape = RoundedRectangle(
+      cornerRadius: size * ResolvedTheme.Badge.lineHeight / 2 + ResolvedTheme.Badge.paddingBlock,
+      style: .continuous)
+
+    // On one line where it fits; where it is wider than the line, as at the accessibility sizes on
+    // a small phone, it wraps between its words rather than push the page past the screen.
     Text(badge.text)
-      .font(theme.body(scale(ResolvedTheme.Badge.fontSize), ResolvedTheme.Weight.semibold))
+      .font(theme.body(size, ResolvedTheme.Weight.semibold))
+      .wholeWords(badge.text)
+      .multilineTextAlignment(.center)
       .foregroundStyle(ink.color)
       .padding(.vertical, ResolvedTheme.Badge.paddingBlock)
       .padding(.horizontal, ResolvedTheme.Badge.paddingInline)
-      .background(Capsule().fill(fill.color))
-      .overlay(Capsule().strokeBorder(edge.color, lineWidth: ResolvedTheme.hairline))
-      .fixedSize()
+      .background(shape.fill(fill.color))
+      .overlay(shape.strokeBorder(edge.color, lineWidth: ResolvedTheme.hairline))
+      .fixedSize(horizontal: false, vertical: true)
   }
 }
 
@@ -594,14 +623,27 @@ struct SaveBarBlockView: View {
   let theme: ResolvedTheme
   let block: SaveBarBlock
   let perform: (FormAction) -> Void
+  /// The copy the screen draws at the foot of the room (`SaveBarPin`), rather than the bar in its
+  /// place in the form.
+  let pinned: Bool
 
   @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.saveBarPinned) private var drawnPinned
   private var scale = FormScale()
 
-  init(theme: ResolvedTheme, block: SaveBarBlock, perform: @escaping (FormAction) -> Void) {
+  init(
+    theme: ResolvedTheme, block: SaveBarBlock, pinned: Bool = false,
+    perform: @escaping (FormAction) -> Void
+  ) {
     self.theme = theme
     self.block = block
+    self.pinned = pinned
     self.perform = perform
+  }
+
+  /// Discard and Save are offered, or the save is out: the bar is kept in reach.
+  private var pins: Bool {
+    block.discard != nil || block.save != nil || block.saving
   }
 
   /// Amber while something is unsaved or the save is out.
@@ -640,6 +682,12 @@ struct SaveBarBlockView: View {
     .padding(.trailing, bar.paddingTrailing)
     .frame(maxWidth: .infinity, minHeight: scale(bar.minHeight), alignment: .leading)
     .formPanel(fill: fill, line: edge, radius: theme.radius.panel)
+    // The form scrolls under the pinned bar: its tint stands on the card's surface.
+    .background(
+      RoundedRectangle(cornerRadius: theme.radius.panel, style: .continuous)
+        .fill(colors.surface.color)
+    )
+    .modifier(SaveBarPlaceMark(block: block, says: !pinned && pins, empty: !pinned && drawnPinned))
   }
 
   private var note: some View {
@@ -652,22 +700,29 @@ struct SaveBarBlockView: View {
       : block.state == .saved
         ? colors.green.accent : block.state == .refused ? colors.error : colors.textMuted
     let strong = pending || block.state == .saved || block.state == .refused
+    let font = theme.body(
+      size, strong ? ResolvedTheme.Weight.semibold : ResolvedTheme.Weight.regular)
 
-    return HStack(spacing: bar.noteGap) {
+    // The mark stands in the middle of the note's first line, however many lines it takes.
+    return HStack(alignment: .firstTextBaseline, spacing: bar.noteGap) {
       if pending {
-        Circle()
-          .fill(colors.amber.accent.color)
-          .frame(width: bar.dotSize, height: bar.dotSize)
+        firstLine(font, width: bar.dotSize) {
+          Circle()
+            .fill(colors.amber.accent.color)
+            .frame(width: bar.dotSize, height: bar.dotSize)
+        }
       } else if block.state == .saved {
-        FormSymbol.image(.success, size: scale(bar.iconSize))
+        firstLine(font, width: scale(bar.iconSize)) {
+          FormSymbol.image(.success, size: scale(bar.iconSize))
+        }
       } else if block.state == .refused {
-        FormSymbol.image(.error, size: scale(bar.iconSize))
+        firstLine(font, width: scale(bar.iconSize)) {
+          FormSymbol.image(.error, size: scale(bar.iconSize))
+        }
       }
 
       Text(block.note)
-        .font(
-          theme.body(size, strong ? ResolvedTheme.Weight.semibold : ResolvedTheme.Weight.regular)
-        )
+        .font(font)
         .fixedSize(horizontal: false, vertical: true)
     }
     .foregroundStyle(ink.color)
@@ -676,19 +731,62 @@ struct SaveBarBlockView: View {
     .accessibilityAddTraits(.updatesFrequently)
   }
 
+  /// `mark`, `width` wide, in the middle of one line of text in `font`, standing on that line's
+  /// baseline.
+  private func firstLine<Mark: View>(
+    _ font: Font, width: CGFloat, @ViewBuilder mark: () -> Mark
+  ) -> some View {
+    Text(verbatim: " ")
+      .font(font)
+      .fixedSize()
+      .hidden()
+      .frame(width: width)
+      .overlay(mark())
+  }
+
   @ViewBuilder private var actions: some View {
     let buttons = [block.discard, block.save].compactMap { $0 }
 
     if !buttons.isEmpty {
       HStack(spacing: ResolvedTheme.SaveBar.actionsGap) {
         ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
-          ButtonBlockView(
+          let view = ButtonBlockView(
             theme: theme, block: button, small: true, stretched: fullWidth, perform: perform
           )
-          .id(button.isMain ? ScreenAnchor.main : ScreenAnchor.button(button.action))
+
+          // The pinned copy is drawn over the scrolling column, never scrolled to.
+          if pinned {
+            view
+          } else {
+            view
+              .revealFrame(.button(button.action))
+              .id(button.isMain ? ScreenAnchor.main : ScreenAnchor.button(button.action))
+          }
         }
       }
     }
+  }
+}
+
+/// The save bar's place in the form: said to the screen while the bar has changes to save, and
+/// left empty while the screen draws the bar pinned.
+private struct SaveBarPlaceMark: ViewModifier {
+  let block: SaveBarBlock
+  let says: Bool
+  let empty: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .background(
+        GeometryReader { proxy in
+          Color.clear.preference(
+            key: SaveBarPlaceKey.self,
+            value: says ? SaveBarPlace(block: block, frame: proxy.frame(in: .global)) : nil)
+        }
+      )
+      .opacity(empty ? 0 : 1)
+      .allowsHitTesting(!empty)
+      .accessibilityHidden(empty)
   }
 }
 
@@ -738,6 +836,6 @@ struct TitleWithBadges<Title: View>: View {
         BadgeView(theme: theme, badge: badge)
       }
     }
-    .fixedSize()
+    .fixedSize(horizontal: false, vertical: true)
   }
 }
