@@ -22,6 +22,16 @@ extension ResolvedTheme {
     max(.zero, size * CGFloat(lineHeight - naturalLineHeight))
   }
 
+  /// Space between a text of `above` points and the one of `below` points under it, for the CSS
+  /// `lineHeight` both have: half of each one's line spacing, which `lineSpacing` adds only
+  /// between the lines of one text.
+  static func lineSpacing(between above: CGFloat, and below: CGFloat, lineHeight: Double)
+    -> CGFloat
+  {
+    (lineSpacing(size: above, lineHeight: lineHeight)
+      + lineSpacing(size: below, lineHeight: lineHeight)) / 2
+  }
+
   /// The body font at `size` (already scaled) and the CSS `weight`.
   func body(_ size: CGFloat, _ weight: Int = Weight.regular) -> Font {
     bodyFont.font(size: size, weight: weight)

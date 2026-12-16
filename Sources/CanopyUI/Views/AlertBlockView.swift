@@ -15,10 +15,16 @@ struct AlertBlockView: View {
   }
 
   var body: some View {
+    let alerts = theme.metrics.alerts
+    let size = scale(alerts.fontSize)
+
     AlertPanel(theme: theme, tone: message.tone) {
-      VStack(alignment: .leading, spacing: .zero) {
+      VStack(
+        alignment: .leading,
+        spacing: ResolvedTheme.lineSpacing(between: size, and: size, lineHeight: alerts.lineHeight)
+      ) {
         if let title = message.title {
-          AlertWords(theme: theme, text: title, weight: theme.metrics.alerts.titleFontWeight)
+          AlertWords(theme: theme, text: title, weight: alerts.titleFontWeight)
         }
 
         AlertWords(theme: theme, text: message.text, weight: ResolvedTheme.Weight.regular)

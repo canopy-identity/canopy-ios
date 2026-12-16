@@ -15,14 +15,14 @@ public enum CanopyError: Error, Sendable, Equatable {
   /// token that fails its checks), `invalid_issuer` (a discovery document that cannot be used),
   /// `server_error` (a failure whose body names no code or is not JSON), `session_changed`
   /// (a refresh answered after the session it was asked for ended), and on `CanopyDirectClient`
-  /// `session_revoked` (the person ended every session), `login_required` (an account call with
-  /// nobody signed in, sending nothing) and `captcha_unsupported` (a CAPTCHA challenge the client
-  /// cannot answer), `passkey_cancelled` (the person dismissed the passkey or security key
-  /// prompt, or no key on the device answers it) and `passkey_failed` (the device could not run
-  /// the passkey ceremony). `description` is for logs, not for people. `status` is the HTTP
-  /// status when the error came from a response, `retryAfterSeconds` the wait a `Retry-After`
-  /// header gave, and `details` what else the refusal named, such as the sign-up fields it
-  /// refused (`signupFieldProblems`).
+  /// `session_revoked` (the person ended every session in the Environment), `login_required`
+  /// (an account call with nobody signed in, sending nothing) and `captcha_unsupported` (a
+  /// CAPTCHA challenge the client cannot answer), `passkey_cancelled` (the person dismissed the
+  /// passkey or security key prompt, or no key on the device answers it) and `passkey_failed`
+  /// (the device could not run the passkey ceremony). `description` is for logs, not for people.
+  /// `status` is the HTTP status when the error came from a response, `retryAfterSeconds` the
+  /// wait a `Retry-After` header gave, and `details` what else the refusal named, such as the
+  /// sign-up fields it refused (`signupFieldProblems`).
   case refused(
     code: String,
     description: String?,

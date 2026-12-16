@@ -9,8 +9,14 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-16
+
 ### Fixed
 
+- In `CanopyUI`, an alert's title, its message and the message's wrapped lines
+  are evenly spaced. Before, the message sat closer to the title than its own
+  lines did to each other. The ways to verify a sign-in take the theme's line
+  height too, as they do on the web, so each row is a little taller.
 - In `CanopyUI`, the account form names a new authenticator app
   **Authenticator app** and a new security key **Security key** in **Name
   this method**, in the language shown, as setting one up during sign-in
@@ -41,6 +47,12 @@ Each released version's section is the body of its GitHub Release, verbatim.
   tabs wrap by whole words with the icon above the words, badges wrap rather
   than push the page past the screen's edge, and the unsaved-change dot sits
   on the first line of its note.
+- `CanopyDirectClient`'s `listSessions`, `revokeOtherSessions`,
+  `revokeAllSessions`, `listTrustedDevices` and `revokeAllTrustedDevices` are
+  described as covering the person's sessions and remembered devices in the
+  client's Environment, as Canopy does; their sessions in the Account's other
+  Environments go on. `revokeAllSessions` ends the session here with the
+  message "Every session in this Environment was ended, this one with them."
 
 ## [0.4.0] - 2026-12-09
 
