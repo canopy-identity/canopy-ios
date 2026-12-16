@@ -13,6 +13,16 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ### Fixed
 
+- In `CanopyUI`, turning the phone while a field has focus no longer stops the
+  app answering. On a screen with a sentence and its link under a rule (such
+  as **Don't have an account? Create an account**), a row of buttons, the
+  line naming who is signed in with its link, or a title with badges, the
+  turn could hold the app at full use of the processor until it was quit.
+  These parts still go from one line to two where one is too narrow.
+- In `CanopyUI`, after the phone turns with the keyboard up, the focused field
+  and the button its Return presses come back into view, where they fit, once
+  the keyboard has risen again, rather than the field standing half under it
+  until a character is typed.
 - In `CanopyUI`, an alert's title, its message and the message's wrapped lines
   are evenly spaced. Before, the message sat closer to the title than its own
   lines did to each other. The ways to verify a sign-in take the theme's line

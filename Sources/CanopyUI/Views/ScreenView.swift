@@ -185,6 +185,8 @@ private struct ScreenBody: View {
   /// Where the scroll view stands on the screen, and the keyboard's top while it is up.
   @State private var window: CGRect = .zero
   @State private var keyboardTop: CGFloat?
+  /// Counts the keyboard's arrivals, each time it rises from off the screen.
+  @State private var keyboardArrivals = 0
   /// The stretch the focused field's reveal scrolls to.
   @State private var reveal: FieldReveal.Plan?
   /// Where the save bar's place stands, kept out of the drawing, and the bar as the screen draws
@@ -226,7 +228,7 @@ private struct ScreenBody: View {
           }
         )
         .onPreferenceChange(RevealWindow.self) { window = $0 }
-        .modifier(KeyboardTop(top: $keyboardTop))
+        .modifier(KeyboardTop(top: $keyboardTop, arrivals: $keyboardArrivals))
         .modifier(DismissesKeyboardOnScroll())
         .onChange(of: room) { _ in pinSaveBar() }
 
@@ -247,12 +249,14 @@ private struct ScreenBody: View {
           .accessibilityHidden(true)
         }
       }
-      // Again whenever the room changes (the keyboard rising, a turn of the device), the text
-      // size changes, or the screen answers with the same field focused.
+      // Again whenever the room changes (a turn of the device), the keyboard rises, the text
+      // size changes, or the screen answers with the same field focused. The keyboard rises
+      // again after a turn, often into the room the screen already shows, and the scroll view
+      // then brings the field into view itself: the reveal waits for that to end.
       .task(
         id: RevealTrigger(
-          focused: focused, room: room, kept: saveBar?.kept ?? .zero, typeSize: typeSize,
-          request: focusRequest)
+          focused: focused, room: room, keyboard: keyboardArrivals, kept: saveBar?.kept ?? .zero,
+          typeSize: typeSize, request: focusRequest)
       ) {
         await keepAboveKeyboard(scroller, returns: returns)
       }
@@ -389,17 +393,18 @@ private struct ScreenBody: View {
     }
   }
 
-  /// The save bar at the foot of the room, where its place in the form stood.
+  /// The save bar at the foot of the room, where its place in the form stood. It is placed from
+  /// the scroll view's frame the screen already holds, not read from a geometry reader of its
+  /// own: a bar whose place came from its own layout, appearing as the device turns with a field
+  /// focused, has SwiftUI read the screen's layout while laying it out.
   private func pinnedSaveBar(_ place: SaveBarPlace) -> some View {
-    GeometryReader { proxy in
-      let origin = proxy.frame(in: .global).origin
-
-      SaveBarBlockView(theme: theme, block: place.block, pinned: true, perform: handle)
-        .frame(width: place.frame.width, height: place.frame.height)
-        .offset(
-          x: place.frame.minX - origin.x,
-          y: foot - SaveBarPin.gap - place.frame.height - origin.y)
-    }
+    SaveBarBlockView(theme: theme, block: place.block, pinned: true, perform: handle)
+      .frame(width: place.frame.width, height: place.frame.height)
+      .offset(
+        x: place.frame.minX - window.minX,
+        y: foot - SaveBarPin.gap - place.frame.height - window.minY
+      )
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
   private var sections: [[Block]] {
@@ -497,14 +502,24 @@ private struct ScreenBody: View {
   }
 }
 
-/// Keeps `top` at the keyboard's top while it is up, `nil` while it is down.
+/// Keeps `top` at the keyboard's top while it is up, `nil` while it is down, and counts in
+/// `arrivals` each time it comes up.
 private struct KeyboardTop: ViewModifier {
   @Binding var top: CGFloat?
+  @Binding var arrivals: Int
 
   func body(content: Content) -> some View {
     #if canImport(UIKit)
       content
-        .onReceive(KeyboardEdge.changes) { top = KeyboardEdge.top($0) }
+        .onReceive(KeyboardEdge.changes) { note in
+          let next = KeyboardEdge.top(note)
+
+          if top == nil && next != nil {
+            arrivals += 1
+          }
+
+          top = next
+        }
         .onReceive(KeyboardEdge.hides) { _ in top = nil }
     #else
       content
@@ -516,6 +531,7 @@ private struct KeyboardTop: ViewModifier {
 private struct RevealTrigger: Equatable {
   let focused: FieldKey?
   let room: CGFloat
+  let keyboard: Int
   let kept: CGFloat
   let typeSize: DynamicTypeSize
   let request: Int

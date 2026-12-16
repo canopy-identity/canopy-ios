@@ -806,15 +806,11 @@ struct TitleWithBadges<Title: View>: View {
       title()
         .fixedSize(horizontal: false, vertical: true)
     } else if #available(iOS 16, macOS 13, *) {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: gap) {
-          title()
-            .fixedSize()
+      RowOrColumn(rowSpacing: gap, columnAlignment: .leading, columnSpacing: gap) {
+        title()
+          .fixedSize(horizontal: false, vertical: true)
 
-          badgeLine
-        }
-
-        stacked
+        badgeLine
       }
     } else {
       stacked

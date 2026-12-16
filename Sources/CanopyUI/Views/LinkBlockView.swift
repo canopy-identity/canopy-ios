@@ -118,9 +118,12 @@ struct FootnoteBlockView: View {
 
     Group {
       if #available(iOS 16, macOS 13, *) {
-        ViewThatFits(in: .horizontal) {
-          inline(size)
-          stacked(size)
+        RowOrColumn {
+          words(size)
+          Text(FootnoteBlockView.space)
+            .font(theme.body(scale(size)))
+            .rowOnly()
+          LinkBlockView(theme: theme, link: block.link, size: size, perform: perform)
         }
       } else {
         stacked(size)
@@ -133,16 +136,6 @@ struct FootnoteBlockView: View {
 
   /// The space between the sentence and its link.
   static let space = " "
-
-  /// The sentence and its link on one line.
-  private func inline(_ size: CGFloat) -> some View {
-    HStack(spacing: .zero) {
-      words(size)
-      Text(FootnoteBlockView.space)
-        .font(theme.body(scale(size)))
-      LinkBlockView(theme: theme, link: block.link, size: size, perform: perform)
-    }
-  }
 
   /// The link under the sentence, where one line is too narrow for both.
   private func stacked(_ size: CGFloat) -> some View {
