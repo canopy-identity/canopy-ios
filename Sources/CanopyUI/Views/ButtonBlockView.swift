@@ -261,33 +261,33 @@ struct ActionsBlockView: View {
 
   var body: some View {
     if #available(iOS 16, macOS 13, *) {
-      ViewThatFits(in: .horizontal) {
-        row
-        column
+      RowOrColumn(
+        rowSpacing: ResolvedTheme.Actions.gap, equalWidths: true,
+        columnSpacing: ResolvedTheme.Actions.gap
+      ) {
+        buttonViews
       }
+      .fixedSize(horizontal: false, vertical: true)
     } else {
       row
     }
   }
 
+  /// Each button filling what it is offered: an equal share of the row and the row's height, or
+  /// the column's width.
+  private var buttonViews: some View {
+    ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
+      ButtonBlockView(theme: theme, block: button, fillsRow: true, perform: perform)
+        .frame(maxWidth: .infinity)
+        .revealFrame(.button(button.action))
+    }
+  }
+
   private var row: some View {
     HStack(spacing: ResolvedTheme.Actions.gap) {
-      ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
-        ButtonBlockView(theme: theme, block: button, fillsRow: true, perform: perform)
-          .frame(maxWidth: .infinity)
-          .revealFrame(.button(button.action))
-      }
+      buttonViews
     }
     // The row takes the height of its tallest button, and each button fills it.
     .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private var column: some View {
-    VStack(spacing: ResolvedTheme.Actions.gap) {
-      ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
-        ButtonBlockView(theme: theme, block: button, perform: perform)
-          .revealFrame(.button(button.action))
-      }
-    }
   }
 }

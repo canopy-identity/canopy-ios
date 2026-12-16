@@ -117,14 +117,12 @@ struct WhoLineBlockView: View {
   @ViewBuilder private var words: some View {
     if let link = block.link {
       if #available(iOS 16, macOS 13, *) {
-        ViewThatFits(in: .horizontal) {
-          HStack(alignment: .firstTextBaseline, spacing: .zero) {
-            text
-            Text(FootnoteBlockView.space)
-              .font(theme.body(scale(Sheet.fontSize)))
-            linkView(link)
-          }
-          stacked(link)
+        RowOrColumn(rowAlignment: .firstTextBaseline, columnAlignment: .leading) {
+          text
+          Text(FootnoteBlockView.space)
+            .font(theme.body(scale(Sheet.fontSize)))
+            .rowOnly()
+          linkView(link)
         }
       } else {
         stacked(link)
