@@ -546,6 +546,15 @@ struct FormViewsTests {
     #expect(ResolvedTheme.lineSpacing(size: 10, lineHeight: 1) == 0)
   }
 
+  @Test("two texts stand as far apart as the lines of one, half of each one's line spacing")
+  func lineSpacingBetweenTexts() {
+    #expect(
+      abs(ResolvedTheme.lineSpacing(between: 10, and: 10, lineHeight: 1.5) - 3) < 0.0001)
+    #expect(
+      abs(ResolvedTheme.lineSpacing(between: 20, and: 10, lineHeight: 1.5) - 4.5) < 0.0001)
+    #expect(ResolvedTheme.lineSpacing(between: 10, and: 10, lineHeight: 1) == 0)
+  }
+
   // MARK: - What Return does
 
   private static func field(_ key: FieldKey, submit: FormAction? = nil) -> Block {

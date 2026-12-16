@@ -77,7 +77,7 @@ extension CanopyDirectClient {
     try await own("POST", "change-email/confirm", body: IdentityConfirmEmailChange(code: code))
   }
 
-  /// One page of the person's sessions, on every device.
+  /// One page of the person's sessions in this Environment, on every device.
   public func listSessions(page: Int? = nil, take: Int? = nil) async throws -> AccountSessionPage {
     var query: [(String, String)] = []
 
@@ -101,7 +101,7 @@ extension CanopyDirectClient {
     try await own("DELETE", "sessions/\(Self.segment(id))")
   }
 
-  /// End every session of the person but this one. Returns how many ended.
+  /// End every session of the person in this Environment but this one. Returns how many ended.
   public func revokeOtherSessions() async throws -> Int {
     try await own(
       "POST", "sessions/revoke-others", body: EmptyBody(),
@@ -109,13 +109,15 @@ extension CanopyDirectClient {
     ).revokedCount
   }
 
-  /// End every session of the person, this one with them. Once Canopy accepts it the session
-  /// here ends too, and `onSessionEnd` is called with the code `session_revoked`.
+  /// End every session of the person in this Environment, this one with them. Their sessions in
+  /// the Account's other Environments go on. Once Canopy accepts it the session here ends too,
+  /// and `onSessionEnd` is called with the code `session_revoked`.
   public func revokeAllSessions() async throws {
     try await own("POST", "sessions/revoke-all", body: EmptyBody())
 
     await session.endOnItsOwn(
-      .clientRefusal("session_revoked", "Every session was ended, this one with them."))
+      .clientRefusal(
+        "session_revoked", "Every session in this Environment was ended, this one with them."))
   }
 
   // MARK: - Second factors
@@ -215,7 +217,7 @@ extension CanopyDirectClient {
     )
   }
 
-  /// The devices that skip the second factor.
+  /// The devices that skip the second factor in this Environment.
   public func listTrustedDevices() async throws -> [TrustedDevice] {
     try await ownItems("mfa/trusted-devices", TrustedDevice.self)
   }
@@ -227,9 +229,9 @@ extension CanopyDirectClient {
     try await own("DELETE", "mfa/trusted-devices/\(Self.segment(id))")
   }
 
-  /// Stop every device skipping the second factor, this one with them. Once Canopy accepts it,
-  /// the client forgets the remembered device it keeps, so its next sign-in asks for the second
-  /// factor; a refusal forgets nothing. The session is not touched.
+  /// Stop every device skipping the second factor in this Environment, this one with them. Once
+  /// Canopy accepts it, the client forgets the remembered device it keeps, so its next sign-in
+  /// asks for the second factor; a refusal forgets nothing. The session is not touched.
   public func revokeAllTrustedDevices() async throws {
     try await own("DELETE", "mfa/trusted-devices")
     await device.forget()

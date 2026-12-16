@@ -38,9 +38,9 @@ public final class CanopyDirectClient: Sendable {
   ///     account link, and the passkey prompt, are presented over. Defaults to the app's key
   ///     window.
   ///   - onSessionEnd: Called once when the session ends on its own: Canopy refused a refresh,
-  ///     the person ended every session (`session_revoked`), or Canopy refused a call because the
-  ///     session is over. A refresh that could not finish (no answer, a server fault, a rate
-  ///     limit) ends nothing.
+  ///     the person ended every session in the Environment (`session_revoked`), or Canopy refused
+  ///     a call because the session is over. A refresh that could not finish (no answer, a server
+  ///     fault, a rate limit) ends nothing.
   public convenience init(
     publishableKey: String,
     baseURL: URL,
