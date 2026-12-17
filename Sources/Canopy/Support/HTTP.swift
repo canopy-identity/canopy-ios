@@ -31,7 +31,9 @@ protocol HTTPTransport: Sendable {
 }
 
 /// The transport an app gets: an ephemeral `URLSession`, so nothing the token endpoint or the API
-/// answers is kept in a shared cookie store or cache.
+/// answers is kept in a shared cookie store or cache. A redirect is never followed: the `3xx`
+/// itself is the answer, so a request's body (a refresh token, a password) and its headers (the
+/// access token, a step-up proof) reach no address but the one the SDK named.
 struct URLSessionTransport: HTTPTransport {
   private let session = URLSession(configuration: .ephemeral)
 
@@ -45,7 +47,10 @@ struct URLSessionTransport: HTTPTransport {
       urlRequest.setValue(value, forHTTPHeaderField: name)
     }
 
-    let (data, response) = try await session.data(for: urlRequest)
+    // The delegate is the task's, held only while the task runs, so the session holds no
+    // delegate of its own for the client's lifetime.
+    let (data, response) = try await session.data(
+      for: urlRequest, delegate: RedirectRefusal.shared)
 
     guard let http = response as? HTTPURLResponse else {
       throw URLError(.badServerResponse)
@@ -63,20 +68,73 @@ struct URLSessionTransport: HTTPTransport {
   }
 }
 
+/// Answers every redirect with "do not follow", so the `3xx` is what the task returns.
+private final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {
+  static let shared = RedirectRefusal()
+
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest
+  ) async -> URLRequest? {
+    nil
+  }
+}
+
 /// How the SDK reads answers: every failure becomes a `CanopyError`, never a decoding error.
 enum HTTPReading {
+  /// The longest wait a `Retry-After` is read as: one day.
+  static let longestRetryAfter: Double = 86_400
+
   /// Send `request`, named by the SDK's `User-Agent` unless it names its own; no answer at all
-  /// is `unreachable`.
+  /// is `unreachable`, and so is a redirect, which is never followed.
   static func send(_ request: HTTPRequest, over transport: any HTTPTransport) async throws
     -> HTTPResponse
   {
+    let response: HTTPResponse
+
     do {
-      return try await transport.send(ClientAgent.applied(to: request))
+      response = try await transport.send(ClientAgent.applied(to: request))
     } catch is CancellationError {
       throw CancellationError()
     } catch {
       throw CanopyError.unreachable(url: request.url, reason: String(describing: error))
     }
+
+    // A `304` answers a read sent with `If-None-Match`; every other `3xx` is a redirect.
+    if (300..<400).contains(response.status), response.status != 304 {
+      throw redirected(request, response)
+    }
+
+    return response
+  }
+
+  /// A redirect from Canopy's address: the issuer or base URL names an address that is not the
+  /// one Canopy answers on. Names only the origin it pointed to, never its path or query, which
+  /// can carry what that address was sent.
+  static func redirected(_ request: HTTPRequest, _ response: HTTPResponse) -> CanopyError {
+    let target = response.header("Location")
+      .flatMap { URL(string: $0, relativeTo: request.url)?.absoluteURL }
+      .flatMap(origin(of:))
+    let pointed = target.map { " to \($0)" } ?? ""
+
+    return .unreachable(
+      url: request.url,
+      reason: "Canopy's address answered with a redirect (\(response.status))\(pointed), which "
+        + "is not followed. Set the issuer or base URL to the final address."
+    )
+  }
+
+  /// `scheme://host[:port]`, or `nil` for an address with no host.
+  private static func origin(of url: URL) -> String? {
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
+      let scheme = components.scheme, let host = components.host, !host.isEmpty
+    else {
+      return nil
+    }
+
+    return "\(scheme)://\(host)" + (components.port.map { ":\($0)" } ?? "")
   }
 
   /// A response's JSON body, an empty object when it has none. A body that is not JSON (a
@@ -166,7 +224,8 @@ enum HTTPReading {
     return apiRefusal(response, body: body)
   }
 
-  /// A response's `Retry-After`, in seconds, when it gives a positive number of them.
+  /// A response's `Retry-After`, in seconds, when it gives a positive number of them, held to
+  /// one day at most, so no wait a server names is too long to count in.
   static func retryAfter(of response: HTTPResponse) -> Double? {
     guard let raw = response.header("Retry-After"),
       let seconds = Double(raw.trimmingCharacters(in: .whitespaces)),
@@ -175,7 +234,7 @@ enum HTTPReading {
       return nil
     }
 
-    return seconds
+    return min(seconds, longestRetryAfter)
   }
 }
 

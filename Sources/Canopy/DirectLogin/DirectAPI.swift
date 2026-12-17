@@ -123,6 +123,20 @@ struct DirectRefresher: SessionRefresher {
       identity: answer.identity
     )
   }
+
+  /// End, with its own tokens, the session a refresh was answered in after that session ended
+  /// here, as a sign-in's late answer is.
+  func discard(_ issued: IssuedTokens) async {
+    guard
+      var request = try? api.request(
+        "POST", "logout", body: IdentityLogout(refreshToken: issued.refreshToken))
+    else {
+      return
+    }
+
+    request.headers["Authorization"] = "Bearer \(issued.accessToken)"
+    _ = try? await api.send(request)
+  }
 }
 
 extension SignupAnswer {

@@ -20,7 +20,7 @@ import Testing
 @Suite("Direct conformance")
 struct DirectConformanceTests {
   /// The format version this replay understands.
-  static let formatVersion = 1
+  static let formatVersion = 2
   /// Every capability the format names, as this replay knows them.
   static let knownCapabilities: Set<String> = [
     "cookie_session", "body_refresh_token", "passkey", "native_form", "web_form",
@@ -55,8 +55,8 @@ struct DirectConformanceTests {
   }
 
   /// A replayer refuses a version of the format it does not know.
-  @Test("the bundle is version 1 of the format")
-  func versionIsOne() {
+  @Test("the bundle is version 2 of the format")
+  func versionIsTwo() {
     #expect(Self.bundle["version"] == .number(Double(Self.formatVersion)))
   }
 

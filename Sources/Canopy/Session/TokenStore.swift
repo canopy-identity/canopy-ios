@@ -12,7 +12,10 @@ public protocol TokenStore {
   /// Replace the stored value.
   func write(_ data: Data) throws
 
-  /// Remove the stored value. Removing one that is not there is not an error.
+  /// Remove the stored value. Removing one that is not there is not an error. When it throws,
+  /// the client notes outside the store that the deletion is owed: the value is not read back,
+  /// at this launch or a later one, and the deletion is tried again before the store is next
+  /// read or written.
   func delete() throws
 }
 

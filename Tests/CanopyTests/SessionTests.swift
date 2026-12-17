@@ -184,7 +184,7 @@ struct SessionTests {
   func corruptStoredValue() async throws {
     let store = SharedTokenStore()
 
-    store.write(Data("not a session".utf8))
+    try store.write(Data("not a session".utf8))
 
     let test = TestClient(store: store)
 
@@ -466,82 +466,35 @@ struct SessionRaceTests {
     #expect(test.store.stored?.refreshToken == "refresh-3")
   }
 
-  @Test("sign-out revokes and hints with the tokens held when it forgets the session")
-  func signOutUsesTokensHeldAtTheEnd() async throws {
-    // Sign-out's discovery read is held on a cache of its own, so a refresh can finish while
-    // sign-out waits on it; everything else is the client's own wiring.
-    let configuration = HostedConfiguration(
-      issuer: URL(string: Fixture.issuer) ?? URL(fileURLWithPath: "/"),
-      clientID: Fixture.clientID,
-      redirectURI: URL(string: Fixture.redirectURI) ?? URL(fileURLWithPath: "/"),
-      scopes: CanopyClient.defaultScopes,
-      postLogoutRedirectURI: nil
-    )
-    let clock = SessionClock(now: { Fixture.start }, batchWindow: { await Task.yield() })
-    let transport = ScriptedTransport()
-    let signOutTransport = ScriptedTransport()
-    let sheet = ScriptedSheet()
-    let discovery = DiscoveryCache(issuer: configuration.issuer, transport: transport)
-    let endpoint = TokenEndpoint(clientID: Fixture.clientID, transport: transport)
-    let session = Session(
-      apiOrigin: configuration.apiOrigin,
-      store: InMemoryTokenStore(),
-      refresher: HostedRefresher(
-        configuration: configuration,
-        discovery: discovery,
-        endpoint: endpoint,
-        clock: clock
-      ),
-      transport: transport,
-      clock: clock,
-      onSessionEnd: nil
-    )
-    let signingOut = HostedLogin(
-      configuration: configuration,
-      session: session,
-      discovery: DiscoveryCache(issuer: configuration.issuer, transport: signOutTransport),
-      endpoint: TokenEndpoint(clientID: Fixture.clientID, transport: signOutTransport),
-      authenticator: sheet,
-      random: .system,
-      clock: clock
-    )
-    let refreshedID = Fixture.idToken(nonce: nil)
+  @Test("a refresh in flight when the session is forgotten has its new refresh token revoked")
+  func hostedSignOutRevokesRefreshInFlight() async throws {
+    let test = TestClient(postLogout: nil)
 
-    try await session.begin(
-      with: IssuedTokens(
-        accessToken: Fixture.accessToken("a1"),
-        refreshToken: "refresh-1",
-        idToken: Fixture.idToken(nonce: "n-1"),
-        expiresIn: 900
-      ),
-      ifSignOuts: session.signOuts
-    )
-    await transport.script(
+    try await test.signIn()
+    await test.sheet.setAnswer { _ in .failure(CancellationError()) }
+    await test.transport.pause("/oauth/token")
+    await test.transport.script(
       "/oauth/token",
-      Fixture.tokenResponse(
-        access: Fixture.accessToken("a2"),
-        refresh: "refresh-2",
-        idToken: refreshedID
-      )
+      Fixture.tokenResponse(access: Fixture.accessToken("a2"), refresh: "refresh-2", idToken: nil)
     )
-    await signOutTransport.pause("/environments/env-1/.well-known/openid-configuration")
 
-    let signOut = Task { try await signingOut.signOut() }
+    let client = test.client
+    let refresh = Task { try await client.refresh() }
 
-    while await !signOutTransport.isWaiting("/environments/env-1/.well-known/openid-configuration")
-    {
+    while await !test.transport.isWaiting("/oauth/token") {
       await Task.yield()
     }
 
-    try await session.refresh()
-    await signOutTransport.resume("/environments/env-1/.well-known/openid-configuration")
-    try await signOut.value
+    try await test.client.signOut()
+    await test.transport.resume("/oauth/token")
 
-    let revoke = try #require(await signOutTransport.requests(to: "/oauth/revoke").first)
-    let endSession = try #require(await sheet.opened.last)
+    let error = await #expect(throws: CanopyError.self) { try await refresh.value }
+    let revoked = await test.transport.requests(to: "/oauth/revoke").map { formOf($0.body) }
 
-    #expect(formOf(revoke.body)["token"] == "refresh-2")
-    #expect(queryOf(endSession)["id_token_hint"] == refreshedID)
-    #expect(await !session.isSignedIn)
+    #expect(error?.code == "session_changed")
+    #expect(revoked.map { $0["token"] } == ["refresh-1", "refresh-2"])
+    #expect(revoked.allSatisfy { $0["token_type_hint"] == "refresh_token" })
+    #expect(await !test.client.isSignedIn())
+    #expect(test.store.box.current == nil)
   }
 }

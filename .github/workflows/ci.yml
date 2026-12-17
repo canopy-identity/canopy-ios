@@ -41,7 +41,7 @@ jobs:
       # against what production serves.
       CANOPY_PUBLISHED_ORIGIN: ${{ (github.base_ref == 'development' || github.ref == 'refs/heads/development') && 'https://staging.canopy-io.com' || 'https://canopy-io.com' }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Toolchain
         run: |

@@ -3,7 +3,8 @@ import SwiftUI
 /// A value shown in full with its Copy control, as `.hp-copy` draws it: the value in the
 /// monospaced face on the second surface, and the control on the end side, which says the value
 /// was copied for as long as the web form's does. The value reads left to right in every
-/// language (`.hp-copy code{direction:ltr}`).
+/// language (`.hp-copy code{direction:ltr}`). It is a secret (an authenticator app's key), so it
+/// is hidden while the app is not active (`secretValue()`).
 struct CopyBoxBlockView: View {
   let theme: ResolvedTheme
   let block: CopyBoxBlock
@@ -44,6 +45,7 @@ struct CopyBoxBlockView: View {
         .tracking(size * CGFloat(codes.keyLetterSpacing))
         .foregroundStyle(colors.text.color)
         .fixedSize(horizontal: false, vertical: true)
+        .secretValue()
         .padding(.vertical, CGFloat(codes.keyPaddingBlock))
         .padding(.horizontal, CGFloat(codes.keyPaddingInline))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -98,7 +100,8 @@ struct CopyBoxBlockView: View {
 
 /// Codes in a grid, such as the recovery codes, as `.hp-codes` lists them: the theme's columns,
 /// each code centred on one line in the monospaced face, in a panel on the second surface. The
-/// codes read left to right in every language (`.hp-codes{direction:ltr}`).
+/// codes read left to right in every language (`.hp-codes{direction:ltr}`), and are hidden while
+/// the app is not active (`secretValue()`).
 struct CodeGridBlockView: View {
   let theme: ResolvedTheme
   let block: CodeGridBlock
@@ -128,6 +131,7 @@ struct CodeGridBlockView: View {
           .frame(maxWidth: .infinity)
       }
     }
+    .secretValue()
     .foregroundStyle(theme.colors.text.color)
     .padding(.vertical, theme.codesPaddingBlock)
     .padding(.horizontal, theme.codesPaddingInline)
