@@ -69,6 +69,37 @@ try await canopy.signOut()
 
 Create one client when the app starts and keep it for the app's life. Every method may be called from any task.
 
+**A reinstalled app starts signed in.** The session is a Keychain item, and so is the remembered device of a [Direct API](#direct-api) client. iOS keeps an app's Keychain items when the app is deleted, so an app installed again starts signed in as the person who used it last. An app that wants a fresh start on each install deletes them on its first launch, before it restores the session (`restoreSession()`, or `start()` on a Direct API client). The SDK keeps every item it writes under the Keychain service `com.canopy-io.session`, and deleting them needs no network:
+
+```swift
+import Security
+import UIKit
+
+/// Delete the session and remembered device a previous install left, once per install.
+@MainActor
+func forgetPreviousInstall() {
+  let defaults = UserDefaults.standard
+  let installed = "installedBefore"
+
+  guard UIApplication.shared.isProtectedDataAvailable, !defaults.bool(forKey: installed) else {
+    return
+  }
+
+  let query: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: "com.canopy-io.session",
+    kSecUseDataProtectionKeychain as String: true,
+  ]
+  let status = SecItemDelete(query as CFDictionary)
+
+  if status == errSecSuccess || status == errSecItemNotFound {
+    defaults.set(true, forKey: installed)
+  }
+}
+```
+
+Read the marker only once protected data is available: before the device's first unlock, `UserDefaults` reads as empty, which would sign out a person who has used the app all along. An app launched in the background before that unlock calls it again from `applicationProtectedDataDidBecomeAvailable(_:)`, before it restores the session; the session cannot be read before then either. Added to an app people already have, it signs everyone out once, on the first launch of that update, since the marker is not there yet. Call it from the app, not from an app extension, which has its own `UserDefaults`. An app that passes its own `tokenStore` calls that store's `delete()` instead.
+
 ## API
 
 **Client** (`CanopyClient`)
@@ -82,7 +113,7 @@ Create one client when the app starts and keep it for the app's life. Every meth
 
 - `restoreSession()` reads the session kept from the last run. Until it, or the first call that needs a token, has read the Keychain, the session's status is `loading`.
 - `signIn(_:)` opens the hosted sign-in in the browser sheet. iOS first asks the person to allow your app to use the sign-in host to sign in, naming both; the sheet then opens over the app and closes by itself once the person has signed in. A sign-in replaces any session held.
-- `signOut()` forgets the session, revokes its refresh token, then opens Canopy's end-session page in the browser sheet with the ID token as the hint, so the next sign-in asks for the person again. iOS asks the person to allow the sign-in host again first, and the sheet comes back to the app by itself on `postLogoutRedirectURI`. It reads the discovery document before it forgets the session: if Canopy cannot be reached before then, `signOut()` throws and the session stands. Once the session is forgotten it stays forgotten, even when a later step fails, and a sign-in or a refresh that finishes after a sign-out keeps nothing.
+- `signOut()` forgets the session, revokes its refresh token, then opens Canopy's end-session page in the browser sheet with the ID token as the hint, so the next sign-in asks for the person again. iOS asks the person to allow the sign-in host again first, and the sheet comes back to the app by itself on `postLogoutRedirectURI`. The session is forgotten first, so the person is signed out of the app even with no network: `signOut()` then throws `unreachable`, as Canopy could not be told. Once the session is forgotten it stays forgotten, even when a later step fails, and a sign-in or a refresh that finishes after a sign-out keeps nothing, its refresh token revoked. When the Keychain cannot delete the session, `signOut()` throws the store's error once every other step is done; the deletion is tried again before the Keychain is next read or written, and the next launch starts signed out.
 - `getAccessToken()` returns a current access token for your own API, or `nil` when nobody is signed in. It is refreshed when a call needs one that is about to expire, not on a timer, and calls made at the same time share one refresh. A refresh that could not finish throws its error and keeps the session, so the next call tries again. `refresh()` trades the refresh token for new tokens now.
 - `getSnapshot()` gives the session now: its `status` (`loading`, `signedIn` or `signedOut`), the ID token's `claims` while signed in, and the `error` that ended the last sign-in or the session. `changes()` yields each time the session, a permission answer or the organizations change, so read what you render again when it does.
 
@@ -128,7 +159,7 @@ try await canopy.signIn(SignInOptions(prompt: .login))
 
 ## Direct API
 
-When the app draws its own sign-in form, `CanopyDirectClient` signs the person in through Canopy's Direct API instead of the browser. It needs a publishable key marked native, which receives the refresh token in the response body ([Native & Mobile Apps](https://canopy-io.com/docs/authentication/native-apps) shows how to register one). The refresh token is kept in the Keychain, readable after the device's first unlock and never moved to another device; the access token is held in memory only.
+When the app draws its own sign-in form, `CanopyDirectClient` signs the person in through Canopy's Direct API instead of the browser. It needs a publishable key marked native, which receives the refresh token in the response body ([Native & Mobile Apps](https://canopy-io.com/docs/authentication/native-apps) shows how to register one). The refresh token is kept in the Keychain, readable after the device's first unlock and never moved to another device; the access token is held in memory only. Like the Hosted Login session, it outlives the app being deleted: [A reinstalled app starts signed in](#hosted-login) says how to start afresh.
 
 ```swift
 import Canopy
@@ -168,7 +199,7 @@ case .mfaEnrollmentRequired, .profileCompletionRequired, .verifyEmail:
 - Single sign-on and social sign-in leave the app: `signInWithSso` and `signInWithSocial` open the browser sheet and finish the sign-in, answering a `DirectSignInResult`. To open the address yourself, `ssoSignInURL` and `socialSignInURL` return it, and `start(url:)` finishes the sign-in from the address the app is opened with. The `state` is checked either way. `resolveSso(email:)` says whether an address signs in through single sign-on.
 - A refused sign-up, profile completion, invitation or profile change names each field it refused in `signupFieldProblems`: the field's `key`, why (`code`, such as `required` or `tooLong`) and the limit it broke, so the form can mark each one.
 - `verifyEmail`, `verifyEmailCode`, `resendVerificationEmail`, `requestPasswordReset`, `requestPasswordResetCode`, `resetPassword` and `resetPasswordWithCode` cover the email links and codes. `getInvitation` and `acceptInvitation` take an invitation.
-- `signOut()` forgets the session, then asks Canopy to end it with the refresh token. Whatever Canopy answers, the person is signed out here; only no answer at all throws, since the session may still stand at Canopy.
+- `signOut()` forgets the session, then asks Canopy to end it with the refresh token. Whatever Canopy answers, the person is signed out here; only no answer at all throws, since the session may still stand at Canopy. A refresh that finishes after the sign-out keeps nothing, and its session is ended at Canopy too. When the Keychain cannot read or delete the session, the person is signed out all the same and `signOut()` throws the store's error once Canopy has answered; the deletion is tried again before the Keychain is next read or written, and the next launch starts signed out.
 
 **The remembered device.** When the person answers a second factor with `rememberDevice: true` (`verifyMfaCode`, `verifyMfaWebAuthn`), Canopy remembers the device for the Environment's trusted-device days, and the SDK keeps that remembered device for the app, in a Keychain item of its own apart from the session. It goes with every password, emailed-code, passkey and single sign-on sign-in, so the person is not asked for the second factor again; it is one per app, sent whoever signs in, and Canopy honours it only for the person it was given to. Signing out, the session ending and the app quitting leave it. It is forgotten when its time runs out, when a newer remembered device replaces it, and when `revokeAllTrustedDevices()` succeeds; revoking one device with `revokeTrustedDevice(id:)` forgets nothing here.
 
@@ -224,6 +255,7 @@ present(form, animated: true)
 - **What it reads from the Environment.** `getConfig()` for the ways in, the sign-up fields, the languages and whether a CAPTCHA is required, which the form solves on the device before each request that needs one; `getText` for the wording, with right-to-left languages drawn mirrored; and `getTheme()` for the colors, fonts, corner radius and logo. Changing any of them in the Developer Console changes the form with no app release.
 - **Single sign-on and social sign-in.** These open the system browser sheet and need `returnURL`: one of the Environment's SSO return URLs, such as `com.example.app:/sso`. Without it the form leaves those buttons out, and a debug build stops on an assertion naming `CanopySignInOptions.returnURL`. Closing the sheet returns to the same screen.
 - **Passkeys.** The form offers a passkey button, and the person's passkeys above the keyboard of the email field, when the Environment signs in with passkeys, `nativePasskeysAvailable` is `true` and the device runs iOS 16 or later; the app needs the Associated Domains entry described under [Direct API](#direct-api). A second factor and setting one up take a security key on iOS 15 too.
+- **Secrets on the screen.** Recovery codes and an authenticator app's key are hidden while the app is not active, so the picture of the screen iOS keeps for the app switcher does not show them, and they come back, in the same place, when the person returns. They are marked privacy sensitive too. A screenshot or a screen recording the person makes still shows them. **Copy** puts them on this device's pasteboard only, never on the person's other devices through Universal Clipboard, and the pasteboard forgets them after ten minutes: time to paste the codes into a password manager, or to switch to the authenticator app and type the key.
 - **Under the card.** The support, terms and privacy links the branding sets (`supportURL`, `termsURL`, `privacyURL`) are drawn under the form as on the hosted pages, each opening in the browser or in Mail, followed by the attribution mark while `attribution` is `true`. The branding's notice and footer content (`noticeHtml`, `footerHtml`) alone are not drawn: put what they say in your own screen around the form.
 
 ## Account form
@@ -251,7 +283,7 @@ In a UIKit app, `CanopyAccountViewController` is the same form in a hosting cont
 - **Proving it's you.** A sensitive change asks first, as on the hosted pages: a second factor the person holds (a passkey through the system's prompt, a code from the authenticator app or a recovery code), else the current password, else a code emailed to their address. The proof is kept for the changes that follow and dropped when the form leaves the screen.
 - **Passkeys and security keys.** Adding a passkey to sign in with is offered only while `nativePasskeysAvailable` is `true` and the device runs iOS 16 or later; a security key works on iOS 15 too. The app needs the Associated Domains entry described under [Direct API](#direct-api).
 - **An authenticator app.** Setting one up opens the authenticator app on this device with its `otpauth://` link, or gives the key to copy into it; there is no QR code to scan on the phone that would read it.
-- **Recovery codes.** New codes are shown once, with Copy and the share sheet, and the form moves on only when the person ticks that they saved them.
+- **Recovery codes.** New codes are shown once, with Copy and the share sheet, and the form moves on only when the person ticks that they saved them. Here too the codes and the authenticator app's key are hidden from the app switcher and copied to this device only, for ten minutes, as described under [Sign-in form](#sign-in-form).
 - **Profile saves.** A save sends the version the profile was read at, so a profile changed elsewhere in the meantime is said rather than overwritten.
 - **What it reads from the Environment.** `getConfig()`, `getText(form: .account)` for the account form's wording, and `getTheme()`, as the sign-in form does; `CanopyFormAppearance` lays the app's own values over the look.
 
@@ -285,10 +317,10 @@ Every request the SDK makes carries a `User-Agent` naming the app, the device an
 
 ## Errors
 
-A failure is a `CanopyError`, carrying the same error codes as Canopy's other SDKs, with two exceptions: closing the browser sheet throws `CancellationError`, and a Keychain that cannot be read, as before the device's first unlock, throws `KeychainTokenStore.Failure`. Branch on `code`, never on a description.
+A failure is a `CanopyError`, carrying the same error codes as Canopy's other SDKs, with two exceptions: closing the browser sheet throws `CancellationError`, and a Keychain that cannot be read, as before the device's first unlock, or cannot delete the session at sign-out, throws `KeychainTokenStore.Failure`. Branch on `code`, never on a description.
 
 - `refused`: Canopy answered and refused, or the client refused what it was handed. `code` is an OAuth error (`invalid_grant`, `login_required`), the API's error code (`request.rate_limited`), or the client's own (`state_mismatch`, `invalid_token`, `invalid_issuer`, `server_error`, `session_changed`, and on `CanopyDirectClient` `session_revoked`, `login_required`, `captcha_unsupported`, `passkey_cancelled` and `passkey_failed`). `status` and `retryAfterSeconds` come from the response, `details` carries what else the refusal named (read it through `signupFieldProblems`), and `needsSignIn` is true when the person has to sign in through the hosted pages: show your sign-in button rather than trying again silently.
-- `unreachable`: no answer could be read from Canopy.
+- `unreachable`: no answer could be read from Canopy. A redirect is one: the SDK never follows a redirect, so a refresh token, a password or a step-up proof never reaches another address. The `reason` names the origin the redirect pointed to; set the `issuer` or `baseURL` to that final address. A refresh that meets a redirect keeps the session.
 - `unsupportedRedirectURI`: the redirect or sign-out address cannot receive an answer on this device, such as an `https` address before iOS 17.4.
 
 ## Learn more

@@ -135,6 +135,21 @@ struct HostedRefresher: SessionRefresher {
       expiresIn: Double(answer.expiresIn)
     )
   }
+
+  /// Revoke, at the revocation endpoint, the refresh token a refresh issued after its session
+  /// ended.
+  func discard(_ issued: IssuedTokens) async {
+    guard let refreshToken = issued.refreshToken,
+      let revocation = try? await discovery.document().revocationEndpoint
+    else {
+      return
+    }
+
+    _ = try? await endpoint.post(
+      revocation,
+      [("token", refreshToken), ("token_type_hint", "refresh_token")]
+    )
+  }
 }
 
 /// Signing in and out through Canopy's hosted pages in the system browser sheet, as a public
@@ -316,15 +331,29 @@ struct HostedLogin: Sendable {
   }
 
   /// Sign out of the app and of Canopy: forget the session, revoke its refresh token, then open
-  /// the end-session endpoint with the ID token as the hint.
+  /// the end-session endpoint with the ID token as the hint. The session is forgotten first,
+  /// whatever fails after: a later step's error is thrown once it has been forgotten, and the
+  /// store's error, when it could not delete the session, once every step is done.
   func signOut() async throws {
-    try await session.restore()
+    // A store that cannot be read is no reason to keep the person signed in: the session is
+    // forgotten in memory all the same, and its deletion owed if that fails too.
+    await session.receiveSignOut()
 
-    // Discovery first: the tokens are taken as the session is forgotten, in one step, so a
-    // refresh that finishes while discovery is read is revoked and hinted with what it issued.
+    // The tokens are taken as the session is forgotten, in one step. A refresh still in flight
+    // keeps nothing when it is answered, and the session revokes the refresh token it issued.
+    let (tokens, wipeFailure) = await session.signOut()
     let document = try await discovery.document()
-    let tokens = await session.signOut()
 
+    try await endAtCanopy(document, tokens: tokens)
+
+    if let wipeFailure {
+      throw wipeFailure
+    }
+  }
+
+  /// Revoke the forgotten session's refresh token, then open the end-session endpoint with its
+  /// ID token as the hint.
+  private func endAtCanopy(_ document: Discovery, tokens: StoredSession?) async throws {
     if let refreshToken = tokens?.refreshToken, let revocation = document.revocationEndpoint {
       // Ending the session at Canopy below revokes this sign-in's refresh tokens too, so a
       // failed revocation is not worth stopping for.

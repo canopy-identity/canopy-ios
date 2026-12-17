@@ -9,6 +9,49 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+### Changed
+
+- The SDK no longer follows a redirect. When Canopy's address answers with
+  one, the call throws `CanopyError.unreachable`, whose `reason` names the
+  origin the redirect pointed to (never its path or query) and asks you to set
+  the `issuer` or `baseURL` to that final address. Before, a redirect was
+  followed, and a request's body and headers, such as a refresh token or a
+  step-up proof, went to the address it named. A refresh that meets a
+  redirect keeps the session. If your `issuer` or `baseURL` is an address
+  that redirects, set it to the final address.
+- `signOut()` on `CanopyClient` forgets the session first. With no network
+  the person is now signed out of the app and `signOut()` throws
+  `unreachable`; before, it threw before forgetting anything and the person
+  stayed signed in. A refresh still under way when the person signs out has
+  the refresh token it was issued revoked, on `CanopyClient` and
+  `CanopyDirectClient` alike.
+- `signOut()` on either client signs the person out even when the Keychain
+  cannot be read or cannot delete the session. When the deletion fails,
+  `signOut()` throws the store's error (`KeychainTokenStore.Failure`) once
+  every other step is done, the deletion is tried again before the Keychain
+  is next read or written, and the next launch starts signed out rather than
+  restoring the session the person ended. Before, the failure was silent and
+  the next launch restored the session.
+
+### Fixed
+
+- A `Retry-After` of more than a day is read as one day. A huge value, such
+  as `1e300`, no longer stops the app when the sign-in form says how many
+  minutes to wait.
+- When the Keychain cannot save a refreshed session, the write is tried again
+  at the next call and the next refresh. Before, it was not tried again, and
+  the next launch could find a refresh token Canopy had already replaced,
+  which ends the session.
+- In `CanopyUI`, recovery codes and an authenticator app's key are hidden
+  while the app is not active, so the picture of the screen iOS keeps for
+  the app switcher no longer shows them, and are marked privacy sensitive.
+  The screen does not move when they are hidden, and screenshots still show
+  them.
+- In `CanopyUI`, **Copy** puts recovery codes and an authenticator app's key
+  on this device's pasteboard only, so they no longer reach the person's
+  other devices through Universal Clipboard, and the pasteboard forgets them
+  after ten minutes.
+
 ## [0.4.1] - 2026-12-16
 
 ### Fixed

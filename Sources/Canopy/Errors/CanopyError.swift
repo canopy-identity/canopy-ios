@@ -31,8 +31,10 @@ public enum CanopyError: Error, Sendable, Equatable {
     details: RefusalDetails?
   )
 
-  /// No answer could be read from `url`: the request failed, or a successful answer could not be
-  /// decoded. `reason` is for logs.
+  /// No answer could be read from `url`: the request failed, a successful answer could not be
+  /// decoded, or the address answered with a redirect, which the SDK never follows (the issuer or
+  /// base URL is not the address Canopy answers on; `reason` names the origin it pointed to).
+  /// `reason` is for logs.
   case unreachable(url: URL, reason: String)
 
   /// The redirect or post-logout address cannot receive an answer on this device: an `https`

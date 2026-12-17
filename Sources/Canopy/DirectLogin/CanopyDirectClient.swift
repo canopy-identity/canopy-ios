@@ -50,13 +50,12 @@ public final class CanopyDirectClient: Sendable {
   ) {
     let configuration = DirectConfiguration(baseURL: baseURL, publishableKey: publishableKey)
 
+    let account = "direct \(configuration.baseURL) \(publishableKey)"
+
     self.init(
       configuration: configuration,
-      store: tokenStore
-        ?? KeychainTokenStore(
-          service: "com.canopy-io.session",
-          account: "direct \(configuration.baseURL) \(publishableKey)"
-        ),
+      store: tokenStore ?? KeychainTokenStore(service: "com.canopy-io.session", account: account),
+      pendingWipe: FilePendingWipe(name: account),
       pendingStore: KeychainTokenStore(
         service: "com.canopy-io.session",
         account: "direct-pending \(configuration.baseURL) \(publishableKey)"
@@ -77,6 +76,7 @@ public final class CanopyDirectClient: Sendable {
   init(
     configuration: DirectConfiguration,
     store: sending any TokenStore,
+    pendingWipe: any PendingWipe = MemoryPendingWipe(),
     pendingStore: sending any TokenStore,
     deviceStore: sending any TokenStore,
     transport: any HTTPTransport,
@@ -93,6 +93,7 @@ public final class CanopyDirectClient: Sendable {
     session = Session(
       apiOrigin: configuration.baseURL,
       store: store,
+      pendingWipe: pendingWipe,
       refresher: DirectRefresher(api: api),
       persistence: .refreshToken,
       transport: transport,
@@ -705,13 +706,19 @@ public final class CanopyDirectClient: Sendable {
 
   /// Sign out: forget the session here first, then ask Canopy to end it. Whatever Canopy answers,
   /// the client is signed out; no answer at all throws `unreachable`, since the session may still
-  /// stand at Canopy.
+  /// stand at Canopy. A store that cannot be read or cannot delete the session does not keep the
+  /// person signed in: the deletion is tried again before the store is next read or written, the
+  /// next launch starts signed out, and the store's error is thrown once Canopy has answered.
   public func signOut() async throws {
-    try await session.receiveCall()
+    await session.receiveSignOut()
 
-    let (accessToken, refreshToken) = await session.signOutDirect()
+    let (accessToken, refreshToken, wipeFailure) = await session.signOutDirect()
 
     try await logout(accessToken: accessToken, refreshToken: refreshToken)
+
+    if let wipeFailure {
+      throw wipeFailure
+    }
   }
 
   private func logout(accessToken: String?, refreshToken: String?) async throws {

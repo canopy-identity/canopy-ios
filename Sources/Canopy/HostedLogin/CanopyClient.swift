@@ -89,13 +89,12 @@ public final class CanopyClient: Sendable {
       postLogoutRedirectURI: postLogoutRedirectURI
     )
 
+    let account = "\(configuration.issuer) \(clientID)"
+
     self.init(
       configuration: configuration,
-      store: tokenStore
-        ?? KeychainTokenStore(
-          service: "com.canopy-io.session",
-          account: "\(configuration.issuer) \(clientID)"
-        ),
+      store: tokenStore ?? KeychainTokenStore(service: "com.canopy-io.session", account: account),
+      pendingWipe: FilePendingWipe(name: account),
       transport: URLSessionTransport(),
       authenticator: SystemWebAuthenticator(presentationAnchor: presentationAnchor),
       clock: .system,
@@ -107,6 +106,7 @@ public final class CanopyClient: Sendable {
   init(
     configuration: HostedConfiguration,
     store: sending any TokenStore,
+    pendingWipe: any PendingWipe = MemoryPendingWipe(),
     transport: any HTTPTransport,
     authenticator: any WebAuthenticator,
     clock: SessionClock,
@@ -118,6 +118,7 @@ public final class CanopyClient: Sendable {
     let session = Session(
       apiOrigin: configuration.apiOrigin,
       store: store,
+      pendingWipe: pendingWipe,
       refresher: HostedRefresher(
         configuration: configuration,
         discovery: discovery,
@@ -146,7 +147,8 @@ public final class CanopyClient: Sendable {
   /// Read the session kept from an earlier launch. Call it when the app launches: until it, or
   /// the first call that needs a token, has read the store, the snapshot's status is `loading`.
   /// Throws the store's error when it cannot be read, for example before the device's first
-  /// unlock.
+  /// unlock. A session the person signed out of whose deletion failed is never restored: it is
+  /// deleted now, and the status is `signedOut`.
   public func restoreSession() async throws {
     try await session.restore()
   }
@@ -166,7 +168,15 @@ public final class CanopyClient: Sendable {
 
   /// Sign out of the app and of Canopy: forget the session, revoke its refresh token, then open
   /// Canopy's end-session page in the browser sheet with the ID token as the hint, so the next
-  /// sign-in asks for the person again. The session is forgotten even when a later step fails.
+  /// sign-in asks for the person again.
+  ///
+  /// The session is forgotten first, with no network and with a store that cannot be read, and
+  /// stays forgotten whatever fails after: a refresh still in flight keeps nothing and has its
+  /// refresh token revoked. Throws `CanopyError.unreachable` when Canopy could not be reached to
+  /// revoke and end the session there. When the store could not delete the session, the
+  /// deletion is tried again before the store is next read or written, the next launch starts
+  /// signed out, and the store's error (`KeychainTokenStore.Failure`) is thrown once every other
+  /// step is done.
   public func signOut() async throws {
     try await hostedLogin.signOut()
   }

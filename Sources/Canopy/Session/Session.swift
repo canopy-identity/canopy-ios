@@ -59,6 +59,12 @@ enum RefreshFailure: Error {
 protocol SessionRefresher: Sendable {
   /// Trade `refreshToken` for new tokens. Throws `RefreshFailure`, or `CancellationError`.
   func refresh(using refreshToken: String) async throws -> IssuedTokens
+
+  /// Give up tokens a refresh issued after the session it was asked for ended (a sign-out, or the
+  /// session ending on its own): nobody holds them, so they are revoked. Never called when the
+  /// session was only replaced, by a sign-in or an organization switch, which can be the same
+  /// Canopy session. Best effort: a failure changes nothing.
+  func discard(_ issued: IssuedTokens) async
 }
 
 /// A signed-in person's session, whatever way they signed in: the tokens, kept in a
@@ -82,6 +88,7 @@ actor Session {
   ]
 
   private var store: any TokenStore
+  private let pendingWipe: any PendingWipe
   private let refresher: any SessionRefresher
   private let persistence: SessionPersistence
   private let onSessionEnd: (@Sendable (CanopyError) -> Void)?
@@ -95,6 +102,11 @@ actor Session {
   private var stepUp: StepUpToken?
   /// Whether the store has been read, or a sign-in or sign-out made memory the authority.
   private var restored = false
+  /// Whether the store owes a deletion that failed, read from `pendingWipe` when first needed.
+  private var wipeOwed: Bool?
+  /// Whether the tokens held could not be written: the write is tried again at the next call
+  /// and the next refresh.
+  private var writeOwed = false
   /// Bumped whenever the session is replaced or ended, so a refresh that was asked for an
   /// earlier one cannot write its answer into this one.
   private var epoch = 0
@@ -131,6 +143,7 @@ actor Session {
   init(
     apiOrigin: String,
     store: sending any TokenStore,
+    pendingWipe: any PendingWipe = MemoryPendingWipe(),
     refresher: any SessionRefresher,
     persistence: SessionPersistence = .tokens,
     transport: any HTTPTransport,
@@ -139,6 +152,7 @@ actor Session {
   ) {
     self.apiOrigin = apiOrigin
     self.store = store
+    self.pendingWipe = pendingWipe
     self.refresher = refresher
     self.persistence = persistence
     self.transport = transport
@@ -162,16 +176,35 @@ actor Session {
   /// The tokens held now, for signing out.
   var tokens: StoredSession? { held?.tokens }
 
-  /// Note a call from the app, and read the stored session first if nothing has yet.
+  /// Note a call from the app, read the stored session first if nothing has yet, and write the
+  /// tokens held again if the last write failed.
   func receiveCall() throws {
     callsReceived += 1
     try restore()
+    retryOwedWrite()
+  }
+
+  /// Note a sign-out from the app, and read the stored session first if nothing has yet. A store
+  /// that cannot be read is no reason to keep the person signed in: the sign-out goes on, and
+  /// its deletion is owed if it fails too.
+  func receiveSignOut() {
+    callsReceived += 1
+    try? restore()
   }
 
   /// Read the stored session, once. A value that cannot be decoded is removed and counts as no
-  /// session; a store that cannot be read throws and leaves the session unread.
+  /// session; a store that cannot be read throws and leaves the session unread. While a deletion
+  /// is owed, the store is not read: the deletion is tried again, and nobody is signed in.
   func restore() throws {
     if restored {
+      return
+    }
+
+    if isWipeOwed() {
+      restored = true
+      wipe()
+      setSnapshot(.signedOut, error: nil)
+
       return
     }
 
@@ -185,7 +218,7 @@ actor Session {
         storedRefreshToken = stored.refreshToken
       } else {
         if data != nil {
-          try? store.delete()
+          wipe()
         }
 
         setSnapshot(.signedOut, error: nil)
@@ -199,7 +232,7 @@ actor Session {
       setSnapshot(.signedIn, error: nil)
     } else {
       if data != nil {
-        try? store.delete()
+        wipe()
       }
 
       setSnapshot(.signedOut, error: nil)
@@ -287,26 +320,28 @@ actor Session {
   }
 
   /// The person signed out: forget the session without reporting it as ended on its own, and
-  /// return the tokens it held, in the same step, so nothing refreshed in between is missed.
-  func signOut() -> StoredSession? {
+  /// return the tokens it held, in the same step, so nothing refreshed in between is missed: a
+  /// refresh still in flight keeps nothing when it is answered, and its tokens are discarded.
+  /// `wipeFailure` is the store's error when it could not delete the session; the deletion is
+  /// then owed.
+  func signOut() -> (tokens: StoredSession?, wipeFailure: (any Error)?) {
     let tokens = held?.tokens
 
     signOutCount += 1
-    ended(error: nil)
 
-    return tokens
+    return (tokens, ended(error: nil))
   }
 
   /// The person signed out of a Direct API session: forget it, and return its access token and
-  /// the refresh token in the store, in the same step.
-  func signOutDirect() -> (accessToken: String?, refreshToken: String?) {
+  /// the refresh token in the store, in the same step, with the store's error when it could not
+  /// delete the session.
+  func signOutDirect() -> (accessToken: String?, refreshToken: String?, wipeFailure: (any Error)?) {
     let accessToken = held?.tokens.accessToken
     let refreshToken = refreshTokenStored
 
     signOutCount += 1
-    ended(error: nil)
 
-    return (accessToken, refreshToken)
+    return (accessToken, refreshToken, ended(error: nil))
   }
 
   /// Every session of the person was ended, this one with them, or the API said this one is
@@ -473,6 +508,7 @@ actor Session {
     }
 
     let askedIn = epoch
+    let endingsAsked = endingCount
     let issued: IssuedTokens
 
     do {
@@ -509,6 +545,15 @@ actor Session {
     }
 
     guard epoch == askedIn else {
+      // The session was replaced or ended while this was answered, and keeps nothing of it.
+      // Only when it ended (a sign-out, or the session ending on its own) is what it issued
+      // discarded, as a late sign-in answer is: nobody holds that session any more. A session
+      // only replaced, such as by an organization switch, may be the same Canopy session, so
+      // nothing is discarded that would end it.
+      if endingCount != endingsAsked {
+        await refresher.discard(issued)
+      }
+
       throw CanopyError.sessionChanged
     }
 
@@ -617,37 +662,114 @@ actor Session {
     onSessionEnd?(error)
   }
 
-  /// Nobody is signed in, and nothing held stands.
-  private func ended(error: CanopyError?) {
+  /// Nobody is signed in, and nothing held stands. Returns the store's error when it could not
+  /// delete the session.
+  @discardableResult
+  private func ended(error: CanopyError?) -> (any Error)? {
     held = nil
     storedRefreshToken = nil
     stepUp = nil
     restored = true
     epoch += 1
     endingCount += 1
-    try? store.delete()
+
+    let failure = wipe()
+
     clearHeldAnswers()
     setSnapshot(.signedOut, error: error)
+
+    return failure
   }
 
-  /// Writing is best effort: a store that cannot be written keeps the session for this launch
-  /// only, and the next launch starts signed out or with the tokens written last.
+  /// Delete the stored session. When the store cannot, the deletion is owed: noted outside the
+  /// store, so no later launch restores the session, and tried again before the store is next
+  /// read or written. Returns the store's error.
+  @discardableResult
+  private func wipe() -> (any Error)? {
+    writeOwed = false
+
+    do {
+      try store.delete()
+    } catch {
+      if wipeOwed != true {
+        pendingWipe.owe()
+      }
+
+      wipeOwed = true
+
+      return error
+    }
+
+    settleWipe()
+
+    return nil
+  }
+
+  /// Whether a deletion is owed, from this launch or an earlier one.
+  private func isWipeOwed() -> Bool {
+    if let wipeOwed {
+      return wipeOwed
+    }
+
+    let owed = pendingWipe.isOwed
+
+    wipeOwed = owed
+
+    return owed
+  }
+
+  /// Nothing is owed any more: the store was emptied, or a newer session written over it.
+  private func settleWipe() {
+    if isWipeOwed() {
+      pendingWipe.settle()
+    }
+
+    wipeOwed = false
+  }
+
+  /// Write the tokens held again, once per call, when the last write failed.
+  private func retryOwedWrite() {
+    if writeOwed, let held {
+      persist(held.tokens)
+    }
+  }
+
+  /// Keep `tokens` in the store, after any deletion owed. A store that cannot be written keeps
+  /// the session for this launch, and the write is tried again at the next call and the next
+  /// refresh. Should the app quit first, the next launch reads the tokens written last: after a
+  /// refresh that rotated the refresh token, that one is spent, so Canopy refuses it and the
+  /// session ends then (a Hosted Login session calls `onSessionEnd`; a Direct API `start()`
+  /// answers signed out).
   private func persist(_ tokens: StoredSession) {
+    if isWipeOwed() {
+      wipe()
+    }
+
+    let data: Data?
+
     switch persistence {
     case .tokens:
-      if let data = try? JSONEncoder().encode(tokens) {
-        try? store.write(data)
-      }
+      data = try? JSONEncoder().encode(tokens)
     case .refreshToken:
       guard let refreshToken = tokens.refreshToken else {
-        try? store.delete()
+        wipe()
 
         return
       }
 
-      if let data = try? JSONEncoder().encode(StoredRefreshToken(refreshToken: refreshToken)) {
-        try? store.write(data)
-      }
+      data = try? JSONEncoder().encode(StoredRefreshToken(refreshToken: refreshToken))
+    }
+
+    guard let data else {
+      return
+    }
+
+    do {
+      try store.write(data)
+      writeOwed = false
+      settleWipe()
+    } catch {
+      writeOwed = true
     }
   }
 
