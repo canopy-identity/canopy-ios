@@ -95,8 +95,8 @@ actor ScriptedTransport: HTTPTransport {
     answers[path, default: []].append { .success(build($0)) }
   }
 
-  func scriptFailure(_ path: String) {
-    answers[path, default: []].append { _ in .failure(URLError(.notConnectedToInternet)) }
+  func scriptFailure(_ path: String, _ error: any Error = URLError(.notConnectedToInternet)) {
+    answers[path, default: []].append { _ in .failure(error) }
   }
 
   /// Hold the next request to `path`, discovery's included, until `resume(_:)`. Only that one

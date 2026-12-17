@@ -172,11 +172,13 @@ public final class CanopyClient: Sendable {
   ///
   /// The session is forgotten first, with no network and with a store that cannot be read, and
   /// stays forgotten whatever fails after: a refresh still in flight keeps nothing and has its
-  /// refresh token revoked. Throws `CanopyError.unreachable` when Canopy could not be reached to
-  /// revoke and end the session there. When the store could not delete the session, the
-  /// deletion is tried again before the store is next read or written, the next launch starts
-  /// signed out, and the store's error (`KeychainTokenStore.Failure`) is thrown once every other
-  /// step is done.
+  /// refresh token revoked. Throws `CanopyError.unreachable` when the discovery document could
+  /// not be read, or when the revocation got no answer and the sheet was closed before it came
+  /// back on `postLogoutRedirectURI`: the session may still stand at Canopy. Without a
+  /// `postLogoutRedirectURI`, closing the sheet is how it ends, so nothing tells whether Canopy
+  /// ended the session. When the store could not delete the session, the deletion is tried again
+  /// before the store is next read or written, the next launch starts signed out, and the
+  /// store's error (`KeychainTokenStore.Failure`) is thrown once every other step is done.
   public func signOut() async throws {
     try await hostedLogin.signOut()
   }

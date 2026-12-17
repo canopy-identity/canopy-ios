@@ -123,6 +123,7 @@ struct SessionTests {
     let test = TestClient()
 
     try await test.signIn()
+    await test.transport.script("/oauth/revoke", HTTPResponse(status: 200))
     await test.sheet.setAnswer { _ in .failure(CancellationError()) }
     await test.transport.pause("/oauth/token")
     await test.transport.script(

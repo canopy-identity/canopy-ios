@@ -32,6 +32,155 @@ struct SignOutStoreTests {
     #expect(offline.ended.current.isEmpty)
   }
 
+  /// The answer that brings the end-session sheet back on the post-logout address, with the
+  /// state it was sent.
+  private static let backWithState: @Sendable (URL) -> Result<URL, any Error> = { url in
+    .success(URL(string: "\(Fixture.postLogout)?state=\(queryOf(url)["state"] ?? "")") ?? url)
+  }
+
+  @Test("a revocation with no answer, then the sheet back with its state: Canopy ended it")
+  func hostedSignOutUnansweredThenBack() async throws {
+    let test = TestClient()
+
+    try await test.signIn()
+
+    let opened = await test.sheet.opened.count
+
+    await test.transport.scriptFailure("/oauth/revoke")
+    await test.sheet.setAnswer(Self.backWithState)
+
+    try await test.client.signOut()
+
+    #expect(await test.sheet.opened.count == opened + 1)
+    #expect(await test.client.getSnapshot().status == .signedOut)
+    #expect(test.store.box.current == nil)
+  }
+
+  @Test("a revocation with no answer, then the sheet closed: throws unreachable, signed out")
+  func hostedSignOutUnansweredThenClosed() async throws {
+    let test = TestClient()
+
+    try await test.signIn()
+
+    let opened = await test.sheet.opened.count
+
+    await test.transport.scriptFailure("/oauth/revoke")
+    await test.sheet.setAnswer { _ in .failure(CancellationError()) }
+
+    let error = await #expect(throws: CanopyError.self) { try await test.client.signOut() }
+
+    #expect(error.map(Self.isUnreachable) == true)
+    #expect(await test.transport.requests(to: "/oauth/revoke").count == 1)
+    #expect(await test.sheet.opened.count == opened + 1)
+    #expect(await test.client.getSnapshot().status == .signedOut)
+    #expect(test.store.box.current == nil)
+  }
+
+  @Test(
+    "a revocation Canopy answered, then the sheet closed: quiet, whatever the answer",
+    arguments: [200, 400, 503])
+  func hostedSignOutAnsweredThenClosed(_ status: Int) async throws {
+    let test = TestClient()
+
+    try await test.signIn()
+
+    let opened = await test.sheet.opened.count
+
+    await test.transport.script(
+      "/oauth/revoke",
+      status == 200
+        ? HTTPResponse(status: 200)
+        : Fixture.json(status, .object(["error": .string("invalid_request")])))
+    await test.sheet.setAnswer { _ in .failure(CancellationError()) }
+
+    try await test.client.signOut()
+
+    #expect(await test.sheet.opened.count == opened + 1)
+    #expect(await test.client.getSnapshot().status == .signedOut)
+    #expect(test.store.box.current == nil)
+  }
+
+  @Test("with no post-logout address, a revocation with no answer and the sheet closed is quiet")
+  func hostedSignOutUnansweredWithoutPostLogout() async throws {
+    let test = TestClient(postLogout: nil)
+
+    try await test.signIn()
+
+    let opened = await test.sheet.opened.count
+
+    await test.transport.scriptFailure("/oauth/revoke")
+    await test.sheet.setAnswer { _ in .failure(CancellationError()) }
+
+    try await test.client.signOut()
+
+    #expect(await test.sheet.opened.count == opened + 1)
+    #expect(await test.client.getSnapshot().status == .signedOut)
+    #expect(test.store.box.current == nil)
+  }
+
+  @Test("with no end-session endpoint, a revocation with no answer throws unreachable")
+  func hostedSignOutUnansweredWithoutEndSession() async throws {
+    let test = TestClient()
+
+    guard case .object(let members) = Fixture.discovery else {
+      Issue.record("the discovery fixture is not an object")
+
+      return
+    }
+
+    await test.transport.setDiscovery(
+      .object(members.filter { $0.key != "end_session_endpoint" }))
+    try await test.signIn()
+
+    let opened = await test.sheet.opened.count
+
+    await test.transport.scriptFailure("/oauth/revoke")
+
+    let error = await #expect(throws: CanopyError.self) { try await test.client.signOut() }
+
+    #expect(error.map(Self.isUnreachable) == true)
+    #expect(await test.sheet.opened.count == opened)
+    #expect(await test.client.getSnapshot().status == .signedOut)
+    #expect(test.store.box.current == nil)
+  }
+
+  @Test("a sign-out whose own task is cancelled during the revocation is never unreachable")
+  func hostedSignOutCancelledDuringRevocation() async throws {
+    let test = TestClient()
+
+    try await test.signIn()
+    await test.transport.scriptFailure("/oauth/revoke", URLError(.cancelled))
+    await test.transport.pause("/oauth/revoke")
+    await test.sheet.setAnswer { _ in .failure(CancellationError()) }
+
+    let client = test.client
+    let signingOut = Task { try await client.signOut() }
+
+    while await !test.transport.isWaiting("/oauth/revoke") {
+      await Task.yield()
+    }
+
+    signingOut.cancel()
+    await test.transport.resume("/oauth/revoke")
+
+    let result = await signingOut.result
+
+    if case .failure(let error as CanopyError) = result {
+      #expect(!Self.isUnreachable(error))
+    }
+
+    #expect(await test.client.getSnapshot().status == .signedOut)
+    #expect(test.store.box.current == nil)
+  }
+
+  private static func isUnreachable(_ error: CanopyError) -> Bool {
+    if case .unreachable = error {
+      return true
+    }
+
+    return false
+  }
+
   @Test("a hosted sign-out with a store it cannot read or delete ends signed out, then throws")
   func hostedSignOutUnreadableStore() async throws {
     let pendingWipe = MemoryPendingWipe()
