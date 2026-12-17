@@ -302,7 +302,10 @@ struct AccountChangesModelTests {
 
   @Test("the session ending under a change ends the form")
   func sessionEndsUnderChange() async throws {
-    let (model, calls, reported) = try await loaded()
+    let (model, calls, reported) = try await loaded(
+      Self.held(["password"]) {
+        $0["recovery_codes_remaining"] = 3
+      })
 
     calls.refusals.withLock {
       $0["change_password"] = AccountStubCalls.refusal("auth.invalid_token", status: 401)
@@ -671,6 +674,82 @@ struct AccountChangesModelTests {
     await model.run(.continueFromCodes)
 
     #expect(alert(model) == success(.noticeCodesRegenerated))
+  }
+
+  @Test("new recovery codes answered after the session ended: the ended page stays, no code shown")
+  func regenerateAnsweredAfterEnd() async throws {
+    let (model, calls, reported) = try await loaded(
+      Self.held(["password"]) {
+        $0["recovery_codes_remaining"] = 3
+      })
+
+    calls.enrolledCodes.withLock { $0 = ["aaaa-bbbb", "cccc-dddd"] }
+    calls.holdChange.withLock { $0 = "regenerate_recovery_codes" }
+    await model.run(.openChange(.regenerateCodes))
+    model.fields.code = "abcd-efgh"
+
+    let proving = Task { await model.run(.proveStepUp) }
+
+    while calls.calls("regenerate_recovery_codes").isEmpty {
+      await Task.yield()
+    }
+
+    model.end(.sessionEnded)
+    await calls.releaseChange()
+    await proving.value
+
+    #expect(model.state == AccountState(.ended))
+    #expect(model.data == nil)
+    #expect(reported.outcomes == [.sessionEnded])
+  }
+
+  @Test("a refusal answered after the session ended: the ended page stays, with no alert")
+  func refusalAnsweredAfterEnd() async throws {
+    let (model, calls, reported) = try await loaded(
+      Self.held(["password"]) {
+        $0["recovery_codes_remaining"] = 3
+      })
+
+    calls.holdChange.withLock { $0 = "regenerate_recovery_codes" }
+    calls.refusals.withLock {
+      $0["regenerate_recovery_codes"] = AccountStubCalls.refusal("invalid_request")
+    }
+    await model.run(.openChange(.regenerateCodes))
+    model.fields.code = "abcd-efgh"
+
+    let proving = Task { await model.run(.proveStepUp) }
+
+    while calls.calls("regenerate_recovery_codes").isEmpty {
+      await Task.yield()
+    }
+
+    model.end(.sessionEnded)
+    await calls.releaseChange()
+    await proving.value
+
+    #expect(model.state == AccountState(.ended))
+    #expect(model.data == nil)
+    #expect(reported.outcomes == [.sessionEnded])
+  }
+
+  @Test("settings read after the session ended are not kept or shown")
+  func settingsReadAfterEnd() async throws {
+    let (model, calls, _) = try await loaded()
+
+    calls.holdRevoke.withLock { $0 = true }
+
+    let signingOut = Task { await model.run(.signOutSession("s2")) }
+
+    while calls.calls("revoke_session").isEmpty {
+      await Task.yield()
+    }
+
+    model.end(.sessionEnded)
+    await calls.releaseRevoke()
+    await signingOut.value
+
+    #expect(model.state == AccountState(.ended))
+    #expect(model.data == nil)
   }
 
   @Test("the first proof by password: refused under the field, then on to adding")

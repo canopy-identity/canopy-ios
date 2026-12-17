@@ -58,6 +58,10 @@ Each released version's section is the body of its GitHub Release, verbatim.
   on this device's pasteboard only, so they no longer reach the person's
   other devices through Universal Clipboard, and the pasteboard forgets them
   after ten minutes.
+- In `CanopyUI`, the account form keeps showing that the session ended once
+  it has. Before, a request still out when the session ended, such as new
+  recovery codes or a save, could show the signed-out person's account again
+  when it answered, the new recovery codes included.
 
 ## [0.4.1] - 2026-12-16
 

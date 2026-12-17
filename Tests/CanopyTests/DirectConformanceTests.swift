@@ -90,27 +90,9 @@ struct DirectConformanceTests {
     cases.filter { !lacking($0).isEmpty }.compactMap { $0["name"]?.string }
   }
 
-  /// Cases that require no capability but start a single sign-on as a `cookie_session` client
-  /// does, with no `code_challenge`, which the format says a `body_refresh_token` client always
-  /// sends. They need `requires: ["cookie_session"]` in Canopy's bundle; until then they are
-  /// listed here, and `writtenForCookieClientStillSo` fails once the bundle changes them.
-  static let writtenForCookieClient: Set<String> = [
-    "sso-return-organization-refused", "sso-unknown-publishable-key", "sso-validation-refused",
-    "sso-custom-domain-key-mismatch", "sso-rate-limited",
-  ]
-
   /// The cases this replay runs.
   static var runnableCaseNames: [String] {
     cases.filter { lacking($0).isEmpty }.compactMap { $0["name"]?.string }
-      .filter { !writtenForCookieClient.contains($0) }
-  }
-
-  /// Whether a case starts a sign-in that leaves the app with no `code_challenge` named.
-  private static func leavesWithoutChallenge(_ testCase: JSON) -> Bool {
-    (testCase["steps"]?.array ?? []).contains { step in
-      ["sign_in_with_sso", "sign_in_with_social"].contains(step["call"]?["name"]?.string ?? "")
-        && step["expect"]?["navigate"]?["query"]?["code_challenge"] == nil
-    }
   }
 
   static var skipReason: Comment {
@@ -138,34 +120,9 @@ struct DirectConformanceTests {
   )
   func skipped(_ name: String) {}
 
-  @Test(
-    "case written for a cookie_session client",
-    .disabled(
-      Comment(
-        rawValue: "Not replayed: it requires no capability, but leaves for single sign-on with "
-          + "no code_challenge, as only a cookie_session client does")),
-    arguments: DirectConformanceTests.writtenForCookieClient.sorted()
-  )
-  func cookieClientCase(_ name: String) {}
-
-  @Test("each case listed as written for a cookie_session client still is")
-  func writtenForCookieClientStillSo() {
-    for name in Self.writtenForCookieClient.sorted() {
-      let testCase = Self.cases.first { $0["name"]?.string == name }
-
-      #expect(testCase != nil, "\(name) is no longer in the bundle")
-      #expect(testCase?["requires"] == nil, "\(name) now names what it requires")
-      #expect(
-        testCase.map(Self.leavesWithoutChallenge) == true,
-        "\(name) no longer leaves without a challenge")
-    }
-  }
-
   @Test("every case is either replayed or skipped")
   func everyCaseIsAccountedFor() {
-    #expect(
-      Set(Self.runnableCaseNames).union(Self.skippedCaseNames).union(Self.writtenForCookieClient)
-        == Set(Self.caseNames))
+    #expect(Set(Self.runnableCaseNames).union(Self.skippedCaseNames) == Set(Self.caseNames))
   }
 
   @Test("case", arguments: DirectConformanceTests.runnableCaseNames)

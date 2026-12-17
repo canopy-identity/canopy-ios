@@ -245,7 +245,9 @@ final class AccountModel: ObservableObject {
       security: read.0, profile: read.1, factors: read.2, devices: read.3,
       sessions: read.4.sessions, sessionsTotal: read.4.pagination.itemCount, links: read.5)
 
-    self.data = data
+    if !ending {
+      self.data = data
+    }
 
     return AccountState(.security(data), alert: alert(data))
   }
@@ -299,15 +301,16 @@ final class AccountModel: ObservableObject {
     }
   }
 
-  /// Show that the session has ended, and tell the app, once.
+  /// Show that the session has ended, and tell the app, once. From then on nothing changes the
+  /// screen or the data: a request still out answers into nothing.
   func end(_ outcome: CanopyAccountOutcome) {
     guard !ending else {
       return
     }
 
-    ending = true
     data = nil
     go(AccountState(outcome == .sessionEnded ? .ended : .signedOut))
+    ending = true
     onOutcome(outcome)
   }
 
@@ -329,7 +332,12 @@ final class AccountModel: ObservableObject {
 
   /// Show `next`. A new screen starts with nothing typed but a new method's name; the profile
   /// opens on what is saved, unless `keepTyped` keeps what the person had after a refused save.
+  /// Once the session has ended, the ended page stays.
   func go(_ next: AccountState, keepTyped: Bool = false) {
+    guard !ending else {
+      return
+    }
+
     let previous = state
 
     settingFields = true
@@ -360,8 +368,13 @@ final class AccountModel: ObservableObject {
   }
 
   /// Show `next` as it changed in place, keeping what is typed and where focus is, as the web
-  /// form's controls that change only what is shown.
+  /// form's controls that change only what is shown. Once the session has ended, the ended page
+  /// stays.
   func redraw(_ next: AccountState) {
+    guard !ending else {
+      return
+    }
+
     state = next
   }
 
@@ -492,7 +505,7 @@ final class AccountModel: ObservableObject {
 
       if var kept = state {
         kept.alert = words.refusal(error)
-        state = kept
+        redraw(kept)
       }
     }
 
