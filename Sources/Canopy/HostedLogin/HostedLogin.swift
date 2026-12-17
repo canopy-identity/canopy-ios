@@ -352,18 +352,35 @@ struct HostedLogin: Sendable {
   }
 
   /// Revoke the forgotten session's refresh token, then open the end-session endpoint with its
-  /// ID token as the hint.
+  /// ID token as the hint. A revocation that got no answer throws `unreachable` when nothing
+  /// after it shows Canopy was told: there is no end-session endpoint, or the sheet was closed
+  /// before it came back on the post-logout address. With no post-logout address, closing the
+  /// sheet is how it ends, so nothing can be told from it.
   private func endAtCanopy(_ document: Discovery, tokens: StoredSession?) async throws {
+    // Ending the session at Canopy below revokes this sign-in's refresh tokens too, so any
+    // answer to the revocation, a refusal included, is enough; only no answer is kept.
+    var unanswered: CanopyError?
+
     if let refreshToken = tokens?.refreshToken, let revocation = document.revocationEndpoint {
-      // Ending the session at Canopy below revokes this sign-in's refresh tokens too, so a
-      // failed revocation is not worth stopping for.
-      _ = try? await endpoint.post(
-        revocation,
-        [("token", refreshToken), ("token_type_hint", "refresh_token")]
-      )
+      do {
+        _ = try await endpoint.post(
+          revocation,
+          [("token", refreshToken), ("token_type_hint", "refresh_token")]
+        )
+      } catch let error as CanopyError {
+        if case .unreachable = error, !Task.isCancelled {
+          unanswered = error
+        }
+      } catch {
+        // A cancelled task is never reported as Canopy being unreachable.
+      }
     }
 
     guard let endSession = document.endSessionEndpoint else {
+      if let unanswered {
+        throw unanswered
+      }
+
       return
     }
 
@@ -392,6 +409,10 @@ struct HostedLogin: Sendable {
         callback: configuration.postLogoutRedirectURI ?? configuration.redirectURI
       )
     } catch is CancellationError {
+      if let unanswered, configuration.postLogoutRedirectURI != nil, !Task.isCancelled {
+        throw unanswered
+      }
+
       return
     }
 
