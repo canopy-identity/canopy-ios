@@ -9,6 +9,8 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
 ### Changed
 
 - The SDK no longer follows a redirect. When Canopy's address answers with
