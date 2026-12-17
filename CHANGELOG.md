@@ -22,11 +22,15 @@ Each released version's section is the body of its GitHub Release, verbatim.
   redirect keeps the session. If your `issuer` or `baseURL` is an address
   that redirects, set it to the final address.
 - `signOut()` on `CanopyClient` forgets the session first. With no network
-  the person is now signed out of the app and `signOut()` throws
-  `unreachable`; before, it threw before forgetting anything and the person
-  stayed signed in. A refresh still under way when the person signs out has
-  the refresh token it was issued revoked, on `CanopyClient` and
-  `CanopyDirectClient` alike.
+  the person is now signed out of the app; before, `signOut()` threw before
+  forgetting anything and the person stayed signed in. It throws
+  `unreachable` when the discovery document cannot be read, or when the
+  revocation gets no answer and the sheet is closed before it comes back on
+  `postLogoutRedirectURI`, as the session may still stand at Canopy. Without
+  a `postLogoutRedirectURI`, closing the sheet is how it ends, so the app
+  cannot be told whether Canopy ended the session. A refresh still under way
+  when the person signs out has the refresh token it was issued revoked, on
+  `CanopyClient` and `CanopyDirectClient` alike.
 - `signOut()` on either client signs the person out even when the Keychain
   cannot be read or cannot delete the session. When the deletion fails,
   `signOut()` throws the store's error (`KeychainTokenStore.Failure`) once
