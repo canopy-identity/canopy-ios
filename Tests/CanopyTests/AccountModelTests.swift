@@ -37,6 +37,9 @@ final class AccountStubCalls: AccountCalls, @unchecked Sendable {
   /// Whether a revoke waits until the test lets it answer.
   let holdRevoke = Locked(false)
   private let revokeGate = HeldCall()
+  /// The call that changes something, by its name, that waits until the test lets it answer.
+  let holdChange = Locked<String?>(nil)
+  private let changeGate = HeldCall()
   /// The streams `changes()` handed out.
   let changeStreams = Locked<[AsyncStream<Void>.Continuation]>([])
   /// A change to the recorded configuration, set before the form loads.
@@ -71,6 +74,11 @@ final class AccountStubCalls: AccountCalls, @unchecked Sendable {
 
   func releaseRevoke() async {
     await revokeGate.open()
+  }
+
+  /// Let the held change answer.
+  func releaseChange() async {
+    await changeGate.open()
   }
 
   func getConfig() async throws -> DirectAuthConfig {
@@ -213,6 +221,10 @@ final class AccountStubCalls: AccountCalls, @unchecked Sendable {
     record(call)
 
     let name = String(call.split(separator: " ").first ?? "")
+
+    if holdChange.current == name {
+      await changeGate.wait()
+    }
 
     if let refusal = refusals.current[name] {
       throw refusal

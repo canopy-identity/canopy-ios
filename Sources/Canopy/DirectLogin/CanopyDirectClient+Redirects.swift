@@ -18,6 +18,13 @@ extension CanopyDirectClient {
   /// it). Open the address in a browser sheet yourself, then pass the address it comes back to
   /// to `start(url:)`; or call `signInWithSso`, which does both.
   ///
+  /// The start is bound to this client with PKCE: it carries a `code_challenge`, and the
+  /// `code_verifier` kept with the `state` (in the Keychain, on this device only) is what
+  /// redeems the return. Another app that claims the same custom URL scheme can receive the
+  /// return, but cannot redeem it; it can still keep it from reaching your app. An `https`
+  /// return address on a domain associated with your app (a universal link) cannot be claimed
+  /// by another app, and is the stronger choice where the device supports it.
+  ///
   /// - Parameters:
   ///   - returnURL: Where Canopy sends the person back: one of the Environment's SSO return URLs,
   ///     exactly, such as `com.example.app:/sso`.
@@ -39,7 +46,8 @@ extension CanopyDirectClient {
   }
 
   /// The address that starts a sign-in with a social provider, by its `slug` from the
-  /// configuration's `socialProviders`, kept and finished as `ssoSignInURL`'s is.
+  /// configuration's `socialProviders`, kept, bound with PKCE and finished as `ssoSignInURL`'s
+  /// is.
   public func socialSignInURL(
     provider: String,
     returnURL: URL,
@@ -119,7 +127,8 @@ extension CanopyDirectClient {
   /// Start linking a social provider to the signed-in person and return the address to open. A
   /// person with a password sends it as `currentPassword`; one without gives a step-up first.
   /// The address comes back to `returnURL` (one of the Environment's SSO return URLs), which
-  /// `start(url:)` finishes as `.linked`.
+  /// `start(url:)` finishes as `.linked`. It carries no PKCE challenge: the code it returns is
+  /// claimed only with the signed-in person's own session.
   public func socialLinkURL(provider: String, returnURL: URL, currentPassword: String? = nil)
     async throws -> URL
   {
@@ -184,15 +193,19 @@ extension CanopyDirectClient {
     }
   }
 
-  /// Keep a fresh `state` for a sign-in's return, and the address that starts it.
+  /// Keep a fresh `state` for a sign-in's return, with a fresh PKCE verifier, and the address
+  /// that starts it, carrying the verifier's S256 challenge. Only the verifier redeems the
+  /// return, so another app that receives it, by claiming the same custom scheme, cannot.
   private func leave(
     _ route: String, returnURL: URL, organization: String?, language: String?
   ) async throws -> URL {
     let state = random.randomString()
+    let pkce = PKCE(random: random)
     var query = [
       ("publishable_key", configuration.publishableKey),
       ("return_url", returnURL.absoluteString),
       ("state", state),
+      ("code_challenge", pkce.challenge),
     ]
 
     // An empty language would be refused at the start, so none is sent.
@@ -202,7 +215,8 @@ extension CanopyDirectClient {
 
     try await pending.keep(
       PendingReturns.Pending(
-        kind: .signIn, organization: organization, provider: nil, createdAt: clock.now()),
+        kind: .signIn, organization: organization, provider: nil, createdAt: clock.now(),
+        codeVerifier: pkce.verifier),
       for: state
     )
 

@@ -198,6 +198,10 @@ final class SharedTokenStore: TokenStore, Sendable {
   let box = Locked<Data?>(nil)
   /// While set, reading the store fails, as the Keychain does before the device's first unlock.
   let readFails = Locked(false)
+  /// While set, writing the store fails and leaves what it held.
+  let writeFails = Locked(false)
+  /// While set, deleting from the store fails and leaves what it held.
+  let deleteFails = Locked(false)
 
   func read() throws -> Data? {
     if readFails.current {
@@ -207,11 +211,19 @@ final class SharedTokenStore: TokenStore, Sendable {
     return box.current
   }
 
-  func write(_ data: Data) {
+  func write(_ data: Data) throws {
+    if writeFails.current {
+      throw KeychainTokenStore.Failure(status: errSecNotAvailable)
+    }
+
     box.withLock { $0 = data }
   }
 
-  func delete() {
+  func delete() throws {
+    if deleteFails.current {
+      throw KeychainTokenStore.Failure(status: errSecNotAvailable)
+    }
+
     box.withLock { $0 = nil }
   }
 
@@ -233,6 +245,7 @@ struct TestClient {
     transport: ScriptedTransport = ScriptedTransport(),
     sheet: ScriptedSheet = ScriptedSheet(),
     store: SharedTokenStore = SharedTokenStore(),
+    pendingWipe: MemoryPendingWipe = MemoryPendingWipe(),
     postLogout: String? = Fixture.postLogout,
     batchWindow: @escaping @Sendable () async -> Void = { await Task.yield() }
   ) {
@@ -253,6 +266,7 @@ struct TestClient {
         postLogoutRedirectURI: postLogout.flatMap(URL.init(string:))
       ),
       store: store,
+      pendingWipe: pendingWipe,
       transport: transport,
       authenticator: sheet,
       clock: SessionClock(now: { clock.current }, batchWindow: batchWindow),

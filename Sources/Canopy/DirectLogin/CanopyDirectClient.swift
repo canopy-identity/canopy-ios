@@ -50,13 +50,12 @@ public final class CanopyDirectClient: Sendable {
   ) {
     let configuration = DirectConfiguration(baseURL: baseURL, publishableKey: publishableKey)
 
+    let account = "direct \(configuration.baseURL) \(publishableKey)"
+
     self.init(
       configuration: configuration,
-      store: tokenStore
-        ?? KeychainTokenStore(
-          service: "com.canopy-io.session",
-          account: "direct \(configuration.baseURL) \(publishableKey)"
-        ),
+      store: tokenStore ?? KeychainTokenStore(service: "com.canopy-io.session", account: account),
+      pendingWipe: FilePendingWipe(name: account),
       pendingStore: KeychainTokenStore(
         service: "com.canopy-io.session",
         account: "direct-pending \(configuration.baseURL) \(publishableKey)"
@@ -77,6 +76,7 @@ public final class CanopyDirectClient: Sendable {
   init(
     configuration: DirectConfiguration,
     store: sending any TokenStore,
+    pendingWipe: any PendingWipe = MemoryPendingWipe(),
     pendingStore: sending any TokenStore,
     deviceStore: sending any TokenStore,
     transport: any HTTPTransport,
@@ -93,6 +93,7 @@ public final class CanopyDirectClient: Sendable {
     session = Session(
       apiOrigin: configuration.baseURL,
       store: store,
+      pendingWipe: pendingWipe,
       refresher: DirectRefresher(api: api),
       persistence: .refreshToken,
       transport: transport,
@@ -119,9 +120,10 @@ public final class CanopyDirectClient: Sendable {
   /// Given the address a return came back to (its query carries `state`, and `sso_token`,
   /// `link_code` or `error`): the `state` is checked against the one kept when the person left,
   /// and forgotten. A sign-in's `sso_token` is redeemed, which can still ask for a second factor;
-  /// a link's `link_code` is claimed for the person signed in. A refusal, or a `state` this
-  /// client did not keep (`state_mismatch`, sending nothing), is `.error`, not a thrown error;
-  /// after a mismatch the session is restored as on any start.
+  /// a link's `link_code` is claimed for the person signed in. A sign-in's return is redeemed
+  /// with the PKCE `code_verifier` kept with its `state`. A refusal, or a `state` this client did
+  /// not keep or kept with no verifier (`state_mismatch`, sending nothing), is `.error`, not a
+  /// thrown error; after a mismatch the session is restored as on any start.
   ///
   /// Throws when a restore could not finish (no answer, a server fault, a rate limit), settling
   /// nothing, so the next call tries again; and the store's error when it cannot be read, for
@@ -146,10 +148,12 @@ public final class CanopyDirectClient: Sendable {
     let isLink = pending?.kind == .link
 
     // A return answers only the kind of request it was started as: a sign-in's `state` never
-    // accepts a `link_code`, a link's never an `sso_token`.
+    // accepts a `link_code`, a link's never an `sso_token`. A sign-in kept with no PKCE verifier
+    // is not one this client could redeem, so it is a state the client does not know.
     guard let pending,
       !(parameters["link_code"] != nil && !isLink),
-      !(parameters["sso_token"] != nil && isLink)
+      !(parameters["sso_token"] != nil && isLink),
+      isLink || pending.codeVerifier != nil
     else {
       let mismatch = CanopyError.clientRefusal(
         "state_mismatch", "The return does not answer a sign-in or link this client started.")
@@ -186,7 +190,8 @@ public final class CanopyDirectClient: Sendable {
           publishableKey: configuration.publishableKey,
           ssoToken: parameters["sso_token"] ?? "",
           trustedDeviceToken: await device.token(),
-          organization: pending.organization
+          organization: pending.organization,
+          codeVerifier: pending.codeVerifier
         ),
         email: nil
       )
@@ -705,13 +710,19 @@ public final class CanopyDirectClient: Sendable {
 
   /// Sign out: forget the session here first, then ask Canopy to end it. Whatever Canopy answers,
   /// the client is signed out; no answer at all throws `unreachable`, since the session may still
-  /// stand at Canopy.
+  /// stand at Canopy. A store that cannot be read or cannot delete the session does not keep the
+  /// person signed in: the deletion is tried again before the store is next read or written, the
+  /// next launch starts signed out, and the store's error is thrown once Canopy has answered.
   public func signOut() async throws {
-    try await session.receiveCall()
+    await session.receiveSignOut()
 
-    let (accessToken, refreshToken) = await session.signOutDirect()
+    let (accessToken, refreshToken, wipeFailure) = await session.signOutDirect()
 
     try await logout(accessToken: accessToken, refreshToken: refreshToken)
+
+    if let wipeFailure {
+      throw wipeFailure
+    }
   }
 
   private func logout(accessToken: String?, refreshToken: String?) async throws {
