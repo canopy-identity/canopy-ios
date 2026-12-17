@@ -1886,12 +1886,18 @@ struct AuthenticateIdentitySso: Codable, Equatable, Sendable {
   /// only organization or the first one it joined. A social sign-in finishes here too, so it names
   /// its organization here.
   let organization: String?
+  /// PKCE (RFC 7636): the `code_verifier` whose S256 challenge the sign-in's start sent as
+  /// `code_challenge`, 43 to 128 characters of `A-Z a-z 0-9 - . _ ~`. Required when the start sent
+  /// a `code_challenge`, and refused when it did not; either refusal is `401
+  /// auth.sso_token_invalid` and spends the token.
+  let codeVerifier: String?
 
   enum CodingKeys: String, CodingKey {
     case publishableKey = "publishable_key"
     case ssoToken = "sso_token"
     case trustedDeviceToken = "trusted_device_token"
     case organization
+    case codeVerifier = "code_verifier"
   }
 }
 

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 @testable import Canopy
@@ -423,6 +424,16 @@ actor DirectReplayWorld: HTTPTransport, WebAuthenticator, PasskeyAuthenticator {
         problems.append("\(place): \(sent) does not match \(pattern)")
       }
 
+      if let name = matcher["verifies_challenge"]?.string {
+        let challenge = Base64URL.encode(Data(SHA256.hash(data: Data(sent.utf8))))
+
+        if captured[name] == nil {
+          problems.append("\(place): verifies \(name), which the case has not captured")
+        } else if captured[name] != challenge {
+          problems.append("\(place): \(sent) is not the verifier of the challenge \(name)")
+        }
+      }
+
       if let name = matcher["capture"]?.string {
         if sent.isEmpty {
           problems.append("\(place): empty, but the case captures it")
@@ -508,7 +519,9 @@ actor DirectReplayWorld: HTTPTransport, WebAuthenticator, PasskeyAuthenticator {
       return false
     }
 
-    return members.allSatisfy { ["absent", "capture", "pattern"].contains($0.key) }
+    return members.allSatisfy {
+      ["absent", "capture", "pattern", "verifies_challenge"].contains($0.key)
+    }
   }
 
   /// The pattern anchored, as the format says the case anchors it.

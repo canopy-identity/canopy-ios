@@ -35,6 +35,13 @@ Each released version's section is the body of its GitHub Release, verbatim.
 
 ### Fixed
 
+- `CanopyDirectClient`'s single sign-on and social sign-in are bound to the
+  app that started them. Each start now carries a PKCE challenge, and only
+  the verifier the client keeps with it can finish the sign-in, so another
+  app that claims the same custom URL scheme and receives the return cannot
+  sign in with it. Nothing you write changes. A sign-in started by an earlier
+  version and still waiting for its return when the app updates is answered
+  with `state_mismatch`; the person starts it again.
 - A `Retry-After` of more than a day is read as one day. A huge value, such
   as `1e300`, no longer stops the app when the sign-in form says how many
   minutes to wait.

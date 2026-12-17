@@ -3,7 +3,8 @@ import Foundation
 /// The returns the client is waiting for: the `state` of each single sign-on, social sign-in and
 /// account link it sent the person away for, kept in durable storage so the return finds it
 /// after the app was quit and opened again. A state answers one return, and one a day old is
-/// dropped.
+/// dropped. A sign-in's PKCE verifier is kept with its state: it is a secret until the return
+/// redeems it, so the default store is a Keychain item readable on this device only.
 actor PendingReturns {
   /// How long a state waits for its return.
   static let lifetime: TimeInterval = 24 * 60 * 60
@@ -19,6 +20,9 @@ actor PendingReturns {
     /// For a link: the provider it names.
     var provider: String?
     var createdAt: Date
+    /// For a sign-in: the PKCE `code_verifier` whose challenge the start sent, which redeems
+    /// the return. A link has none: its code is redeemed only by the person who started it.
+    var codeVerifier: String? = nil
   }
 
   private var store: any TokenStore

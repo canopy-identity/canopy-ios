@@ -120,9 +120,10 @@ public final class CanopyDirectClient: Sendable {
   /// Given the address a return came back to (its query carries `state`, and `sso_token`,
   /// `link_code` or `error`): the `state` is checked against the one kept when the person left,
   /// and forgotten. A sign-in's `sso_token` is redeemed, which can still ask for a second factor;
-  /// a link's `link_code` is claimed for the person signed in. A refusal, or a `state` this
-  /// client did not keep (`state_mismatch`, sending nothing), is `.error`, not a thrown error;
-  /// after a mismatch the session is restored as on any start.
+  /// a link's `link_code` is claimed for the person signed in. A sign-in's return is redeemed
+  /// with the PKCE `code_verifier` kept with its `state`. A refusal, or a `state` this client did
+  /// not keep or kept with no verifier (`state_mismatch`, sending nothing), is `.error`, not a
+  /// thrown error; after a mismatch the session is restored as on any start.
   ///
   /// Throws when a restore could not finish (no answer, a server fault, a rate limit), settling
   /// nothing, so the next call tries again; and the store's error when it cannot be read, for
@@ -147,10 +148,12 @@ public final class CanopyDirectClient: Sendable {
     let isLink = pending?.kind == .link
 
     // A return answers only the kind of request it was started as: a sign-in's `state` never
-    // accepts a `link_code`, a link's never an `sso_token`.
+    // accepts a `link_code`, a link's never an `sso_token`. A sign-in kept with no PKCE verifier
+    // is not one this client could redeem, so it is a state the client does not know.
     guard let pending,
       !(parameters["link_code"] != nil && !isLink),
-      !(parameters["sso_token"] != nil && isLink)
+      !(parameters["sso_token"] != nil && isLink),
+      isLink || pending.codeVerifier != nil
     else {
       let mismatch = CanopyError.clientRefusal(
         "state_mismatch", "The return does not answer a sign-in or link this client started.")
@@ -187,7 +190,8 @@ public final class CanopyDirectClient: Sendable {
           publishableKey: configuration.publishableKey,
           ssoToken: parameters["sso_token"] ?? "",
           trustedDeviceToken: await device.token(),
-          organization: pending.organization
+          organization: pending.organization,
+          codeVerifier: pending.codeVerifier
         ),
         email: nil
       )
